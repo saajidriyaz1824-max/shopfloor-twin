@@ -1,148 +1,127 @@
 import React, { useState } from "react";
-import { Bot, Send, Sparkles, CheckCircle2 } from "lucide-react";
+import { Sparkles, Send, Loader2, Lightbulb } from "lucide-react";
+import { askShopFloorAI } from "../lib/gemini";
 
 interface Message {
-  role: "ai" | "user";
+  role: "user" | "ai";
   text: string;
 }
 
-const INTERVIEW_QUESTIONS = [
-  "Before you hand over this machine, what's the **#1 weird sound, vibration, or warning sign** that shows up right before it jams or fails?",
-  "Got it! When that happens, what is the **first quick trick or adjustment** you do that isn't written in the official manual?",
-  "Great tip. Is there a **common mistake** new operators make on this machine that you always warn them to avoid?",
-  "Thanks! I've extracted your unwritten knowledge into a structured handover card below. Ready to save it to the machine timeline?",
-];
+const DISCOVERY_PROMPTS: Record<string, string[]> = {
+  "cnc-01": [
+    "Before the spindle fails, you hear a faint tick around 4000 RPM.",
+    "Always leave the coolant pump on 2 minutes before starting a deep cut.",
+    "On rainy days, the ER-32 collet needs slightly less torque or it binds.",
+  ],
+  "press-01": [
+    "The ram hesitates slightly when the hydraulic oil is cold in the morning.",
+    "Listen for a soft hiss near manifold O-ring #HY-108 before pressure drops.",
+    "Operators forget to bleed trapped air after changing the return filter.",
+  ],
+};
 
-export const KnowledgeDiscoveryChat: React.FC<{ machineName?: string }> = ({
-  machineName = "CNC Milling Machine — Haas VF-2",
+export const KnowledgeDiscoveryChat: React.FC<{ machineId?: string }> = ({
+  machineId = "cnc-01",
 }) => {
-  const [step, setStep] = useState(0);
   const [input, setInput] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [capturedTips, setCapturedTips] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "ai",
-      text: `Hi! I'm capturing expert knowledge for **${machineName}**. ${INTERVIEW_QUESTIONS[0]}`,
+      text: "Share a tip, trick, or subtle warning sign you've learned on this machine. I'll summarize the key takeaway and ask a quick follow-up to capture the full detail for the next operator.",
     },
   ]);
 
-  const handleSend = () => {
-    if (!input.trim() || saved) return;
+  const handleSend = async (preset?: string) => {
+    const text = (preset ?? input).trim();
+    if (!text || loading) return;
 
-    const userText = input.trim();
-    const nextStep = step + 1;
-
-    setMessages((prev) => [...prev, { role: "user", text: userText }]);
-    setCapturedTips((prev) => [...prev, userText]);
+    setMessages((prev) => [...prev, { role: "user", text }]);
     setInput("");
-    setStep(nextStep);
+    setLoading(true);
 
-    setTimeout(() => {
-      if (nextStep < INTERVIEW_QUESTIONS.length) {
-        setMessages((prev) => [
-          ...prev,
-          { role: "ai", text: INTERVIEW_QUESTIONS[nextStep] },
-        ]);
-      }
-    }, 450);
+    try {
+      const reply = await askShopFloorAI("discovery", text, {
+        machineId,
+        machineName:
+          machineId === "press-01"
+            ? "Hydraulic Press — HP-500"
+            : "CNC Milling Machine — Haas VF-2",
+      });
+      setMessages((prev) => [...prev, { role: "ai", text: reply }]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "ai",
+          text: `Error: ${err instanceof Error ? err.message : "Request failed"}`,
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
   };
 
+  const quickTips = DISCOVERY_PROMPTS[machineId] || DISCOVERY_PROMPTS["cnc-01"];
+
   return (
-    <div className="max-w-3xl mx-auto rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between bg-slate-900 px-5 py-4 text-white">
-        <div className="flex items-center gap-2.5">
-          <Sparkles className="h-5 w-5 text-amber-400" />
-          <div>
-            <h3 className="font-bold text-sm sm:text-base">
-              AI Hidden Knowledge Discovery Interview
-            </h3>
-            <p className="text-xs text-slate-300">
-              Extracting undocumented tips for {machineName}
-            </p>
-          </div>
-        </div>
-        <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-300">
-          Step {Math.min(step + 1, 3)} / 3
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+      <div className="space-y-1">
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-700">
+          <Sparkles className="h-3 w-3" /> Live Gemini AI Discovery
         </span>
+        <h3 className="text-lg font-bold text-slate-900">
+          Capture Hidden Shop-Floor Knowledge
+        </h3>
+        <p className="text-xs text-slate-500">
+          Interview retiring or senior technicians to turn unspoken habits into clear, reusable SOP insights.
+        </p>
       </div>
 
-      {/* Chat Area */}
-      <div className="h-80 overflow-y-auto p-4 space-y-3 bg-slate-50">
-        {messages.map((m, idx) => (
+      <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+        {messages.map((m, i) => (
           <div
-            key={idx}
-            className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+            key={i}
+            className={`rounded-xl p-3.5 text-sm whitespace-pre-wrap ${
+              m.role === "user"
+                ? "ml-auto max-w-[85%] bg-slate-900 text-white"
+                : "mr-auto max-w-[95%] border border-amber-200/70 bg-amber-50/40 text-slate-800"
+            }`}
           >
-            <div
-              className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
-                m.role === "user"
-                  ? "bg-blue-600 text-white"
-                  : "bg-white text-slate-800 border border-slate-200"
-              }`}
-            >
-              {m.role === "ai" && (
-                <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-blue-600">
-                  <Bot className="h-3.5 w-3.5" /> ShopFloor AI Interviewer
-                </div>
-              )}
-              <p dangerouslySetInnerHTML={{ __html: m.text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>") }} />
-            </div>
+            {m.text}
           </div>
         ))}
       </div>
 
-      {/* Extracted Summary Card */}
-      {capturedTips.length >= 3 && (
-        <div className="mx-4 my-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
-          <div className="flex items-center justify-between mb-2">
-            <p className="font-bold text-emerald-900">
-              Extracted Expert Knowledge Card
-            </p>
-            {saved && (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                <CheckCircle2 className="h-4 w-4" /> Saved to Timeline
-              </span>
-            )}
-          </div>
-          <ul className="space-y-1 text-emerald-800 text-xs">
-            <li>• <strong>Early Warning Sign:</strong> {capturedTips[0]}</li>
-            <li>• <strong>Unwritten Fix:</strong> {capturedTips[1]}</li>
-            <li>• <strong>Mistake to Avoid:</strong> {capturedTips[2]}</li>
-          </ul>
-          {!saved && (
-            <button
-              onClick={() => setSaved(true)}
-              className="mt-3 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
-            >
-              Save & Send for Senior Verification
-            </button>
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {quickTips.map((tip) => (
+          <button
+            key={tip}
+            onClick={() => handleSend(tip)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer text-left"
+          >
+            <Lightbulb className="h-3 w-3 text-amber-500 shrink-0" />
+            <span>{tip}</span>
+          </button>
+        ))}
+      </div>
 
-      {/* Input */}
-      <div className="flex items-center gap-2 border-t border-slate-200 p-3 bg-white">
+      <div className="flex gap-2">
         <input
           type="text"
           value={input}
-          disabled={step >= 3 || saved}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          placeholder={
-            step >= 3
-              ? "Interview complete! Save the card above."
-              : "Type your experience here..."
-          }
-          className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-500 focus:outline-none disabled:bg-slate-100"
+          placeholder="Type a shop-floor trick, sound, or warning sign..."
+          className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-amber-500 focus:outline-none"
         />
         <button
-          onClick={handleSend}
-          disabled={step >= 3 || !input.trim()}
-          className="rounded-xl bg-blue-600 p-2.5 text-white hover:bg-blue-700 disabled:bg-slate-300 cursor-pointer"
+          onClick={() => handleSend()}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
         >
-          <Send className="h-4 w-4" />
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          <span>Send</span>
         </button>
       </div>
     </div>
