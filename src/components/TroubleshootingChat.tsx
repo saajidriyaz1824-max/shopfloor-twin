@@ -1,26 +1,17 @@
 import React, { useState } from "react";
 import { Search, Sparkles, Loader2 } from "lucide-react";
 import { askShopFloorAI } from "../lib/gemini";
+import type { HandoverEntry } from "./HandoverForm";
 
 interface Message {
   role: "user" | "ai";
   text: string;
 }
 
-const DEFAULT_WARNINGS: Record<string, string[]> = {
-  "cnc-01": [
-    "Never start the spindle before verifying coolant level (triggers Error E-204).",
-    "Do not over-torque the ER-32 collet nut past 45 Nm.",
-  ],
-  "press-01": [
-    "Never bypass the two-hand safety interlock.",
-    "Check hydraulic manifold O-rings (#HY-108) if pressure drops below 180 bar.",
-  ],
-};
-
-export const TroubleshootingChat: React.FC<{ machineId?: string }> = ({
-  machineId = "cnc-01",
-}) => {
+export const TroubleshootingChat: React.FC<{
+  machineId?: string;
+  handoverLogs?: HandoverEntry[];
+}> = ({ machineId = "cnc-01", handoverLogs = [] }) => {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -34,19 +25,32 @@ export const TroubleshootingChat: React.FC<{ machineId?: string }> = ({
     setLoading(true);
 
     try {
+      const pastFixesText =
+        handoverLogs.length > 0
+          ? handoverLogs
+              .map(
+                (h) =>
+                  `[${h.timestamp}] ${h.operator} (${h.shift}): ${h.summary}`
+              )
+              .join("\n")
+          : "No past handover logs recorded yet.";
+
       const reply = await askShopFloorAI("troubleshoot", text, {
         machineId,
         machineName:
           machineId === "press-01"
             ? "Hydraulic Press — HP-500"
             : "CNC Milling Machine — Haas VF-2",
-        warnings: DEFAULT_WARNINGS[machineId] || DEFAULT_WARNINGS["cnc-01"],
+        pastFixes: pastFixesText,
       });
       setMessages((prev) => [...prev, { role: "ai", text: reply }]);
     } catch (err) {
       setMessages((prev) => [
         ...prev,
-        { role: "ai", text: `Error: ${err instanceof Error ? err.message : "Request failed"}` },
+        {
+          role: "ai",
+          text: `Error: ${err instanceof Error ? err.message : "Request failed"}`,
+        },
       ]);
     } finally {
       setLoading(false);
@@ -63,7 +67,8 @@ export const TroubleshootingChat: React.FC<{ machineId?: string }> = ({
           Ask About Any Fault or Error Code
         </h3>
         <p className="text-xs text-slate-500">
-          Powered by Gemini using this machine&apos;s live warnings and past operator context.
+          Powered by Gemini using this machine&apos;s live warnings and past
+          operator context.
         </p>
       </div>
 
@@ -89,17 +94,19 @@ export const TroubleshootingChat: React.FC<{ machineId?: string }> = ({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {["E-204 coolant error", "Spindle vibration", "Hydraulic pressure drop"].map(
-          (chip) => (
-            <button
-              key={chip}
-              onClick={() => handleAsk(chip)}
-              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-            >
-              Try: {chip}
-            </button>
-          )
-        )}
+        {[
+          "E-204 coolant error",
+          "Spindle vibration",
+          "Hydraulic pressure drop",
+        ].map((chip) => (
+          <button
+            key={chip}
+            onClick={() => handleAsk(chip)}
+            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+          >
+            Try: {chip}
+          </button>
+        ))}
       </div>
 
       <div className="space-y-3 max-h-96 overflow-y-auto">

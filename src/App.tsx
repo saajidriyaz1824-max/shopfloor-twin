@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   QrCode,
   Box,
@@ -83,7 +83,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>("troubleshoot");
   const [showScanner, setShowScanner] = useState(false);
 
-  const [handovers, setHandovers] = useState<HandoverEntry[]>([
+  const STORAGE_KEY = "shopfloor_twin_handovers_v1";
+
+  const SEED_HANDOVERS: HandoverEntry[] = [
     {
       id: "seed-1",
       machineId: "cnc-01",
@@ -102,7 +104,24 @@ export default function App() {
         "Checked hydraulic oil temp gauge at 52°C. No leaks around main manifold O-ring.",
       timestamp: "Dec 18, 2026 • 8:30 PM",
     },
-  ]);
+  ];
+
+  const [handovers, setHandovers] = useState<HandoverEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : SEED_HANDOVERS;
+    } catch {
+      return SEED_HANDOVERS;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(handovers));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [handovers]);
 
   const machine =
     MACHINES.find((m) => m.id === selectedMachineId) || MACHINES[0];
@@ -201,9 +220,11 @@ export default function App() {
         {/* Active Tab View */}
         <div>
           {activeTab === "troubleshoot" && (
-            <TroubleshootingChat machineId={machine.id} />
+            <TroubleshootingChat
+              machineId={machine.id}
+              handoverLogs={handovers.filter((h) => h.machineId === machine.id)}
+            />
           )}
-
           {activeTab === "interview" && (
             <KnowledgeDiscoveryChat machineId={machine.id} />
           )}
