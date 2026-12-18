@@ -4,6 +4,8 @@ import { QrScannerModal } from "./components/QrScannerModal";
 import { Machine3DViewer } from "./components/Machine3DViewer";
 import { KnowledgeDiscoveryChat } from "./components/KnowledgeDiscoveryChat";
 import { TroubleshootingChat } from "./components/TroubleshootingChat";
+import { HandoverForm, type HandoverEntry } from "./components/HandoverForm";
+import { ExperienceTimeline } from "./components/ExperienceTimeline";
 
 type TabId = "troubleshoot" | "interview" | "3d-sop" | "warnings" | "handover" | "timeline";
 
