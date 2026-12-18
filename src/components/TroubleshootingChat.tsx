@@ -6,6 +6,8 @@ import type { HandoverEntry } from "./HandoverForm";
 interface Message {
   role: "user" | "ai";
   text: string;
+  videoUrl?: string;
+  videoLabel?: string;
 }
 
 export const TroubleshootingChat: React.FC<{
@@ -43,13 +45,37 @@ export const TroubleshootingChat: React.FC<{
             : "CNC Milling Machine — Haas VF-2",
         pastFixes: pastFixesText,
       });
-      setMessages((prev) => [...prev, { role: "ai", text: reply }]);
+
+      const keywords = text
+        .toLowerCase()
+        .split(/\W+/)
+        .filter((w) => w.length > 3);
+
+      const matchedVideoLog = handoverLogs.find(
+        (h) =>
+          h.videoUrl &&
+          keywords.some((kw) => h.summary.toLowerCase().includes(kw))
+      );
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "ai",
+          text: reply,
+          videoUrl: matchedVideoLog?.videoUrl,
+          videoLabel: matchedVideoLog
+            ? `Past fix clip by ${matchedVideoLog.operator} (${matchedVideoLog.shift})`
+            : undefined,
+        },
+      ]);
     } catch (err) {
       setMessages((prev) => [
         ...prev,
         {
           role: "ai",
-          text: `Error: ${err instanceof Error ? err.message : "Request failed"}`,
+          text: `Error: ${
+            err instanceof Error ? err.message : "Request failed"
+          }`,
         },
       ]);
     } finally {
@@ -67,8 +93,8 @@ export const TroubleshootingChat: React.FC<{
           Ask About Any Fault or Error Code
         </h3>
         <p className="text-xs text-slate-500">
-          Powered by Gemini using this machine&apos;s live warnings and past
-          operator context.
+          Powered by Gemini using this machine&apos;s live warnings, past
+          operator fixes, and attached video clips.
         </p>
       </div>
 
@@ -120,6 +146,18 @@ export const TroubleshootingChat: React.FC<{
             }`}
           >
             {m.text}
+            {m.videoUrl && (
+              <div className="mt-3 rounded-xl border border-slate-200 bg-white p-2">
+                <p className="mb-1.5 text-[11px] font-bold text-blue-700">
+                  🎥 {m.videoLabel || "Attached Fix Clip"}
+                </p>
+                <video
+                  src={m.videoUrl}
+                  controls
+                  className="w-full max-h-60 rounded-lg bg-black"
+                />
+              </div>
+            )}
           </div>
         ))}
       </div>
