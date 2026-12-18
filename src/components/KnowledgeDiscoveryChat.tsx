@@ -1,11 +1,14 @@
 import React, { useState } from "react";
 import { Sparkles, Send, Loader2, Lightbulb } from "lucide-react";
 import { askShopFloorAI } from "../lib/gemini";
+import { VoiceMicButton } from "./VoiceMicButton";
 
 interface Message {
   role: "user" | "ai";
   text: string;
 }
+
+type VoiceLang = "en-IN" | "kn-IN" | "hi-IN";
 
 const DISCOVERY_PROMPTS: Record<string, string[]> = {
   "cnc-01": [
@@ -25,10 +28,11 @@ export const KnowledgeDiscoveryChat: React.FC<{ machineId?: string }> = ({
 }) => {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<VoiceLang>("en-IN");
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "ai",
-      text: "Share a tip, trick, or subtle warning sign you've learned on this machine. I'll summarize the key takeaway and ask a quick follow-up to capture the full detail for the next operator.",
+      text: "Share a tip, trick, or subtle warning sign you've learned on this machine. Type it or tap the mic to speak in English, Kannada, or Hindi.",
     },
   ]);
 
@@ -66,16 +70,29 @@ export const KnowledgeDiscoveryChat: React.FC<{ machineId?: string }> = ({
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-      <div className="space-y-1">
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-700">
-          <Sparkles className="h-3 w-3" /> Live Gemini AI Discovery
-        </span>
-        <h3 className="text-lg font-bold text-slate-900">
-          Capture Hidden Shop-Floor Knowledge
-        </h3>
-        <p className="text-xs text-slate-500">
-          Interview retiring or senior technicians to turn unspoken habits into clear, reusable SOP insights.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-1">
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-700">
+            <Sparkles className="h-3 w-3" /> Live Gemini AI Discovery
+          </span>
+          <h3 className="text-lg font-bold text-slate-900">
+            Capture Hidden Shop-Floor Knowledge
+          </h3>
+          <p className="text-xs text-slate-500">
+            Interview retiring or senior technicians by typing or speaking directly into the log.
+          </p>
+        </div>
+
+        <select
+          value={voiceLang}
+          onChange={(e) => setVoiceLang(e.target.value as VoiceLang)}
+          className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-amber-500 focus:outline-none"
+          aria-label="Voice input language"
+        >
+          <option value="en-IN">Voice: English</option>
+          <option value="kn-IN">Voice: ಕನ್ನಡ (Kannada)</option>
+          <option value="hi-IN">Voice: हिन्दी (Hindi)</option>
+        </select>
       </div>
 
       <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
@@ -112,8 +129,14 @@ export const KnowledgeDiscoveryChat: React.FC<{ machineId?: string }> = ({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          placeholder="Type a shop-floor trick, sound, or warning sign..."
+          placeholder="Type or tap the mic to speak a shop-floor trick..."
           className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-amber-500 focus:outline-none"
+        />
+        <VoiceMicButton
+          lang={voiceLang}
+          onTranscript={(spoken) =>
+            setInput((prev) => (prev ? `${prev} ${spoken}` : spoken))
+          }
         />
         <button
           onClick={() => handleSend()}
