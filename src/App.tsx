@@ -1,183 +1,247 @@
 import React, { useState } from "react";
-import { QrCode, Box, Sparkles, Search, ShieldAlert, ClipboardCheck, History, PenSquare } from "lucide-react";
+import {
+  QrCode,
+  Box,
+  Sparkles,
+  Search,
+  ShieldAlert,
+  History,
+  PenSquare,
+} from "lucide-react";
 import { QrScannerModal } from "./components/QrScannerModal";
 import { Machine3DViewer } from "./components/Machine3DViewer";
 import { KnowledgeDiscoveryChat } from "./components/KnowledgeDiscoveryChat";
 import { TroubleshootingChat } from "./components/TroubleshootingChat";
+import { WhatNotToDoTab } from "./components/WhatNotToDoTab";
+import { VerificationAndPartsCard } from "./components/VerificationAndPartsCard";
 import { HandoverForm, type HandoverEntry } from "./components/HandoverForm";
 import { ExperienceTimeline } from "./components/ExperienceTimeline";
+import { InteractiveHotspots } from "./components/InteractiveHotspots";
 
-type TabId = "troubleshoot" | "interview" | "3d-sop" | "warnings" | "handover" | "timeline";
+type TabId =
+  | "troubleshoot"
+  | "interview"
+  | "3d sop"
+  | "warnings"
+  | "handover"
+  | "timeline";
 
 const MACHINES = [
   {
     id: "cnc-01",
-    name: "CNC Milling Machine — Haas VF-2",
-    location: "Bay 2, Shop Floor A",
-    modelUrl: "/models/cnc-lathe.glb", // Manikanta will drop the .glb file here later
+    name: "CNC Milling Machine",
+    code: "CNC-01",
+    location: "Bay A • Line 2",
+    status: "Operational",
+    modelUrl: "/models/cnc-lathe.glb",
   },
   {
     id: "press-01",
-    name: "Hydraulic Press — 100T",
-    location: "Bay 4, Shop Floor B",
+    name: "Hydraulic Press",
+    code: "PRESS-01",
+    location: "Bay B • Line 1",
+    status: "Needs Check",
     modelUrl: "/models/hydraulic-press.glb",
+  },
+];
+
+const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
+  {
+    id: "troubleshoot",
+    label: "AI Troubleshoot",
+    icon: <Search className="h-4 w-4" />,
+  },
+  {
+    id: "interview",
+    label: "AI Discovery",
+    icon: <Sparkles className="h-4 w-4" />,
+  },
+  {
+    id: "3d sop",
+    label: "3D SOP View",
+    icon: <Box className="h-4 w-4" />,
+  },
+  {
+    id: "warnings",
+    label: "Safety & Parts",
+    icon: <ShieldAlert className="h-4 w-4" />,
+  },
+  {
+    id: "handover",
+    label: "Handover Log",
+    icon: <PenSquare className="h-4 w-4" />,
+  },
+  {
+    id: "timeline",
+    label: "Timeline",
+    icon: <History className="h-4 w-4" />,
   },
 ];
 
 export default function App() {
   const [selectedMachineId, setSelectedMachineId] = useState("cnc-01");
   const [activeTab, setActiveTab] = useState<TabId>("troubleshoot");
-  const [showQrScanner, setShowQrScanner] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
 
-  const machine = MACHINES.find((m) => m.id === selectedMachineId) || MACHINES[0];
+  const [handovers, setHandovers] = useState<HandoverEntry[]>([
+    {
+      id: "seed-1",
+      machineId: "cnc-01",
+      operator: "Ramesh K.",
+      shift: "Day Shift",
+      summary:
+        "Spindle started humming slightly above 4000 RPM. Cleaned ER-32 collet nut and re-torqued to 45 Nm—noise gone.",
+      timestamp: "Dec 18, 2026 • 4:15 PM",
+    },
+    {
+      id: "seed-2",
+      machineId: "press-01",
+      operator: "Suresh B.",
+      shift: "Evening Shift",
+      summary:
+        "Checked hydraulic oil temp gauge at 52°C. No leaks around main manifold O-ring.",
+      timestamp: "Dec 18, 2026 • 8:30 PM",
+    },
+  ]);
 
-  const handleQrScan = (decodedId: string) => {
-    const matched = MACHINES.find((m) => m.id === decodedId);
-    if (matched) {
-      setSelectedMachineId(matched.id);
+  const machine =
+    MACHINES.find((m) => m.id === selectedMachineId) || MACHINES[0];
+
+  const handleScanSuccess = (scannedId: string) => {
+    const found = MACHINES.find(
+      (m) => m.id.toLowerCase() === scannedId.toLowerCase()
+    );
+    if (found) {
+      setSelectedMachineId(found.id);
     }
-    setShowQrScanner(false);
+    setShowScanner(false);
   };
 
-  const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
-    { id: "troubleshoot", label: "AI Troubleshoot", icon: <Search className="h-4 w-4" /> },
-    { id: "interview", label: "AI Discovery", icon: <Sparkles className="h-4 w-4" /> },
-    { id: "3d-sop", label: "3D SOP View", icon: <Box className="h-4 w-4" /> },
-    { id: "warnings", label: "Safety & Parts", icon: <ShieldAlert className="h-4 w-4" /> },
-    { id: "handover", label: "Handover Log", icon: <PenSquare className="h-4 w-4" /> },
-    { id: "timeline", label: "Timeline", icon: <History className="h-4 w-4" /> },
-  ];
+  const handleAddHandover = (entry: HandoverEntry) => {
+    setHandovers((prev) => [entry, ...prev]);
+  };
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      {/* Header */}
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div>
-            <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
-              ShopFloor <span className="text-blue-600">Twin</span>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+              ShopFloor Twin
             </h1>
             <p className="text-xs text-slate-500">
-              Capture → Preserve → Verify → Transfer
+              3D SOPs, AI Troubleshooting & Operator Knowledge Transfer
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Quick Machine Switcher */}
             <select
               value={selectedMachineId}
               onChange={(e) => setSelectedMachineId(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:outline-none"
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
             >
               {MACHINES.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.name}
+                  {m.name} ({m.code})
                 </option>
               ))}
             </select>
 
-            {/* #1 QR Scanner Trigger */}
             <button
-              onClick={() => setShowQrScanner(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer"
+              onClick={() => setShowScanner(true)}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-blue-700 cursor-pointer"
             >
               <QrCode className="h-4 w-4" />
               Scan QR
             </button>
           </div>
         </div>
+      </header>
 
-        {/* Feature Tabs */}
-        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-2">
-          {tabs.map((tab) => (
+      {/* Main Content */}
+      <main className="mx-auto max-w-6xl px-4 py-6 space-y-5">
+        {/* Selected Machine Banner */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">{machine.name}</h2>
+            <p className="text-xs text-slate-500">
+              ID: {machine.id} • {machine.location}
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+              machine.status === "Operational"
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-amber-50 text-amber-700"
+            }`}
+          >
+            {machine.status}
+          </span>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap gap-2">
+          {TABS.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition cursor-pointer ${
                 activeTab === tab.id
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:bg-slate-200/70"
+                  ? "bg-slate-900 text-white shadow-sm"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
               {tab.icon}
               {tab.label}
             </button>
           ))}
-        </nav>
-      </header>
-
-      {/* Main Content */}
-      <main className="mx-auto max-w-5xl px-4 py-6 space-y-4">
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
-              Active Machine • {machine.id.toUpperCase()}
-            </p>
-            <h2 className="text-base font-bold text-slate-900">{machine.name}</h2>
-          </div>
-          <span className="text-xs text-slate-500">{machine.location}</span>
         </div>
 
-        {/* #7 AI Troubleshooting Assistant */}
-        {activeTab === "troubleshoot" && <TroubleshootingChat />}
+        {/* Active Tab View */}
+        <div>
+          {activeTab === "troubleshoot" && (
+            <TroubleshootingChat machineId={machine.id} />
+          )}
 
-        {/* #3 AI Hidden Knowledge Discovery */}
-        {activeTab === "interview" && (
-          <KnowledgeDiscoveryChat machineName={machine.name} />
-        )}
+          {activeTab === "interview" && (
+            <KnowledgeDiscoveryChat machineId={machine.id} />
+          )}
 
-        {/* #2 Interactive 3D Machine SOPs */}
-        {activeTab === "3d-sop" && (
-          <div className="space-y-4">
-            <Machine3DViewer modelUrl={machine.modelUrl} title={machine.name} />
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-              <strong>Note:</strong> Once Manikanta drops{" "}
-              <code>cnc-lathe.glb</code> and <code>hydraulic-press.glb</code> into{" "}
-              <code>public/models/</code>, the interactive 3D models will render here automatically.
+          {activeTab === "3d sop" && (
+            <div className="space-y-4">
+              <Machine3DViewer modelUrl={machine.modelUrl} title={machine.name} />
+              <InteractiveHotspots machineId={machine.id} />
             </div>
-          </div>
-        )}
+          )}
 
-        {/* #6 & #8 Rohith's Slot */}
-        {activeTab === "warnings" && (
-          <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-            <ClipboardCheck className="mx-auto mb-2 h-8 w-8 text-slate-400" />
-            <p className="font-semibold text-slate-700">
-              Rohith's Module Slot (#6 What-Not-To-Do & #8 Verification/Parts)
-            </p>
-            <p className="mt-1 text-xs">
-              Drop <code>WhatNotToDoTab.tsx</code> and{" "}
-              <code>VerificationAndPartsCard.tsx</code> here once he sends them!
-            </p>
-          </div>
-        )}
+          {activeTab === "warnings" && (
+            <div className="space-y-4">
+              <WhatNotToDoTab machineId={machine.id} />
+              <VerificationAndPartsCard />
+            </div>
+          )}
 
-        {/* #4 Gangadhar's Handover Form Slot */}
-        {activeTab === "handover" && (
-          <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-            <PenSquare className="mx-auto mb-2 h-8 w-8 text-slate-400" />
-            <p className="font-semibold text-slate-700">
-              Gangadhar's Module Slot (#4 Operator Handover Log Form)
-            </p>
-          </div>
-        )}
+          {activeTab === "handover" && (
+            <HandoverForm
+              machineId={machine.id}
+              onAddEntry={handleAddHandover}
+            />
+          )}
 
-        {/* #5 Gangadhar's Experience Timeline Slot */}
-        {activeTab === "timeline" && (
-          <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-            <History className="mx-auto mb-2 h-8 w-8 text-slate-400" />
-            <p className="font-semibold text-slate-700">
-              Gangadhar's Module Slot (#5 Machine Experience Timeline)
-            </p>
-          </div>
-        )}
+          {activeTab === "timeline" && (
+            <ExperienceTimeline
+              entries={handovers.filter((h) => h.machineId === machine.id)}
+            />
+          )}
+        </div>
       </main>
 
-      {/* #1 QR Scanner Modal */}
-      {showQrScanner && (
+      {/* QR Scanner Modal */}
+      {showScanner && (
         <QrScannerModal
-          onScanSuccess={handleQrScan}
-          onClose={() => setShowQrScanner(false)}
+          onScanSuccess={handleScanSuccess}
+          onClose={() => setShowScanner(false)}
         />
       )}
     </div>
