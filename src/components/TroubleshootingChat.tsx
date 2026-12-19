@@ -21,6 +21,65 @@ interface TroubleshootingChatProps {
   onLocateIn3D?: (machineId: string, pinId: string) => void;
 }
 
+const BUILTIN_FAULTS = [
+  {
+    keywords: ["oil", "leak", "lek", "seep", "oring", "o-ring", "manifold", "drip", "hydraulic"],
+    machineId: "press-01",
+    pinId: "press-manifold",
+    partName: "Main Manifold O-Ring",
+    answer:
+      "Oil leakage usually points to a worn or unseated **Main Manifold O-Ring (HYD-OR-14)** on the **Hydraulic Press**.\n\n1. Power OFF the hydraulic pump and confirm line pressure reads 0 bar.\n2. Inspect the manifold seal fittings for seepage or cracked O-rings.\n3. Replace the O-ring and wipe dry before re-pressurizing.\n\nSafety: Do NOT loosen fittings while the hydraulic line is pressurized.",
+  },
+  {
+    keywords: ["temp", "heat", "hot", "gauge", "guage", "pressure", "overheat", "65"],
+    machineId: "press-01",
+    pinId: "press-gauge",
+    partName: "Oil Temp & Pressure Gauge",
+    answer:
+      "High temperature or abnormal pressure should be checked at the **Oil Temp & Pressure Gauge (TMP-01)**.\n\n1. Normal operating range is 45°C–55°C.\n2. If oil exceeds 65°C, pause pressing and let the unit cool.\n3. Check that cooling fan/radiator vents are free of dust.",
+  },
+  {
+    keywords: ["ram", "platen", "guard", "piston", "jam", "stuck", "press"],
+    machineId: "press-01",
+    pinId: "press-ram",
+    partName: "Hydraulic Ram / Platen",
+    answer:
+      "If the **Hydraulic Ram / Platen (RAM-P2)** is misaligned or sticking:\n\n1. Stop the cycle and mechanically block the ram.\n2. Verify safety guard alignment and check the piston rod for scoring.\n3. Clear any debris on the lower platen before restarting.",
+  },
+  {
+    keywords: ["spindle", "spindl", "hum", "vibrat", "noise", "collet", "rpm", "chatter"],
+    machineId: "cnc-01",
+    pinId: "cnc-spindle",
+    partName: "SP-4000 Spindle Head",
+    answer:
+      "Humming or vibration on the **SP-4000 Spindle Head (ER-32 Collet)**:\n\n1. Stop the spindle completely (0 RPM) and engage E-Stop.\n2. Clean chips/dust from the ER-32 collet nut and taper.\n3. Re-torque the collet nut to 45 Nm (do NOT over-torque).",
+  },
+  {
+    keywords: ["breaker", "breker", "power", "trip", "electr", "off", "dead", "cb-2", "loto"],
+    machineId: "cnc-01",
+    pinId: "cnc-breaker",
+    partName: "Main Electrical Breaker",
+    answer:
+      "For power loss or a tripped breaker, inspect the **Main Electrical Breaker (CB-2)**:\n\n1. Switch the main disconnect OFF.\n2. Apply your LOTO padlock and danger tag.\n3. Verify zero voltage before opening the rear cabinet.",
+  },
+  {
+    keywords: ["coolant", "coolent", "pump", "tank", "filter", "flow", "e-204", "e204"],
+    machineId: "cnc-01",
+    pinId: "cnc-coolant",
+    partName: "Coolant Tank & Pump",
+    answer:
+      "For low coolant flow or **E-204** coolant alerts, check the **Coolant Tank & Pump (COOL-02)**:\n\n1. Verify tank fluid level is above the minimum mark.\n2. Clean metal shavings from the pump intake filter screen.\n3. Check coolant nozzles for blockage.",
+  },
+  {
+    keywords: ["table", "bed", "clamp", "chip", "t-slot", "worktable"],
+    machineId: "cnc-01",
+    pinId: "cnc-bed",
+    partName: "Worktable / T-Slot Bed",
+    answer:
+      "If clamping is uneven on the **Worktable / T-Slot Bed (TBL-A1)**:\n\n1. Brush and vacuum all metal chips out of the T-slots.\n2. Check fixture flatness and tighten clamps evenly before running.",
+  },
+];
+
 export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
   machineName,
   entries,
@@ -31,34 +90,55 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
   const [loading, setLoading] = useState(false);
 
   const findMatchingHotspot = (searchText: string, machineId?: string) => {
-  const q = searchText.toLowerCase();
-  const words = q.split(/\s+/).filter((w) => w.length > 2);
+    const words = searchText
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length > 2);
 
-  const pool = machineId
-    ? MACHINE_HOTSPOTS.filter((h) => h.machineId === machineId)
-    : MACHINE_HOTSPOTS;
+    const pool = machineId
+      ? MACHINE_HOTSPOTS.filter((h) => h.machineId === machineId)
+      : MACHINE_HOTSPOTS;
 
-  let bestPin = null;
-  let bestScore = 0;
+    let bestPin = null;
+    let bestScore = 0;
 
-  for (const h of pool) {
-    let score = 0;
-    const nameAndCode = `${h.partName} ${h.partCode}`.toLowerCase();
-    const details = `${h.details} ${h.whatNotToDo || ""}`.toLowerCase();
+    for (const h of pool) {
+      let score = 0;
+      const nameAndCode = `${h.partName} ${h.partCode}`.toLowerCase();
+      const details = `${h.details} ${h.whatNotToDo || ""}`.toLowerCase();
 
-    for (const w of words) {
-      if (nameAndCode.includes(w)) score += 3; // High priority for part name/code
-      else if (details.includes(w)) score += 1; // Secondary priority for description
+      for (const w of words) {
+        if (nameAndCode.includes(w)) score += 3;
+        else if (details.includes(w)) score += 1;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestPin = h;
+      }
     }
 
-    if (score > bestScore) {
-      bestScore = score;
-      bestPin = h;
-    }
-  }
+    return bestScore > 0 ? bestPin : null;
+  };
 
-  return bestScore > 0 ? bestPin : null;
-};
+  const findBuiltInFault = (searchText: string) => {
+    const q = searchText.toLowerCase();
+    let best = null;
+    let bestScore = 0;
+
+    for (const item of BUILTIN_FAULTS) {
+      const score = item.keywords.reduce(
+        (acc, kw) => (q.includes(kw) ? acc + 1 : acc),
+        0
+      );
+      if (score > bestScore) {
+        bestScore = score;
+        best = item;
+      }
+    }
+
+    return bestScore > 0 ? best : null;
+  };
 
   const handleAsk = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,56 +155,80 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
     setQuery("");
     setLoading(true);
 
-    const matched = entries.find((entry) =>
+    const currentMachineId = machineName.toLowerCase().includes("press")
+      ? "press-01"
+      : "cnc-01";
+
+    const matchedHandover = entries.find((entry) =>
       trimmed
         .toLowerCase()
         .split(/\s+/)
         .some(
           (word) =>
-            word.length > 3 && entry.summary.toLowerCase().includes(word)
+            word.length > 2 && entry.summary.toLowerCase().includes(word)
         )
     );
 
-    const currentMachineId =
-      entries[0]?.machineId ||
-      (machineName.toLowerCase().includes("press") ? "press-01" : "cnc-01");
-
+    const builtIn = findBuiltInFault(trimmed);
     const matchedHotspot = findMatchingHotspot(
-      matched ? `${trimmed} ${matched.summary}` : trimmed,
-      matched?.machineId || currentMachineId
+      matchedHandover ? `${trimmed} ${matchedHandover.summary}` : trimmed,
+      matchedHandover?.machineId || currentMachineId
     );
 
     setTimeout(() => {
-      const reply: Message = matched
-        ? {
-            id: (Date.now() + 1).toString(),
-            role: "assistant",
-            text: `Past fix found on ${machineName}!\n\nOperator ${matched.operator} (${matched.shift}, ${matched.timestamp}) logged:\n"${matched.summary}"`,
-            videoUrl: matched.videoUrl,
-            locateTarget: matchedHotspot
-              ? {
-                  machineId: matchedHotspot.machineId,
-                  pinId: matchedHotspot.id,
-                  partName: matchedHotspot.partName,
-                }
-              : undefined,
-          }
-        : {
-            id: (Date.now() + 1).toString(),
-            role: "assistant",
-            text: `No exact handover match found yet for "${trimmed}" on ${machineName}. Check the 3D SOP View safety warnings or log a new fix in the Handover Log tab once resolved.`,
-            locateTarget: matchedHotspot
-              ? {
-                  machineId: matchedHotspot.machineId,
-                  pinId: matchedHotspot.id,
-                  partName: matchedHotspot.partName,
-                }
-              : undefined,
-          };
+      let reply: Message;
+
+      if (matchedHandover) {
+        reply = {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          text: `Past fix found on ${machineName}!\n\nOperator ${matchedHandover.operator} (${matchedHandover.shift}, ${matchedHandover.timestamp}) logged:\n"${matchedHandover.summary}"`,
+          videoUrl: matchedHandover.videoUrl,
+          locateTarget: matchedHotspot
+            ? {
+                machineId: matchedHotspot.machineId,
+                pinId: matchedHotspot.id,
+                partName: matchedHotspot.partName,
+              }
+            : builtIn
+            ? {
+                machineId: builtIn.machineId,
+                pinId: builtIn.pinId,
+                partName: builtIn.partName,
+              }
+            : undefined,
+        };
+      } else if (builtIn) {
+        const wrongMachineNote =
+          builtIn.machineId !== currentMachineId
+            ? `Note: This fault matches the ${
+                builtIn.machineId === "press-01"
+                  ? "Hydraulic Press (PRESS-01)"
+                  : "CNC Milling Machine (CNC-01)"
+              }, not ${machineName}.\n\n`
+            : "";
+
+        reply = {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          text: `${wrongMachineNote}${builtIn.answer}`,
+          locateTarget: {
+            machineId: builtIn.machineId,
+            pinId: builtIn.pinId,
+            partName: builtIn.partName,
+          },
+        };
+      } else {
+        reply = {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          text: `No exact match found for "${trimmed}" on ${machineName}. Try asking about:\n• spindle vibration / humming\n• oil leakage / pressure gauge\n• coolant error / E-204\n• main breaker / LOTO\n• worktable / chips`,
+        };
+      }
 
       setMessages((prev) => [...prev, reply]);
       setLoading(false);
-    }, 450);
+    }, 350);
   };
 
   return (
@@ -140,8 +244,8 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
             Ask About Any Fault or Error Code
           </h3>
           <p className="text-xs text-slate-600">
-            Searches {machineName}&apos;s saved operator handovers and attached
-            demo clips.
+            Searches {machineName}&apos;s saved operator handovers, attached
+            demo clips, and built-in SOP diagnostics.
           </p>
         </div>
 
@@ -151,10 +255,14 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
               Ask a question like{" "}
               <span className="font-semibold text-[#1A1E24]">
                 &quot;spindle humming&quot;
-              </span>{" "}
-              or{" "}
+              </span>
+              ,{" "}
               <span className="font-semibold text-[#1A1E24]">
-                &quot;manifold O-ring&quot;
+                &quot;oil leakage&quot;
+              </span>
+              , or{" "}
+              <span className="font-semibold text-[#1A1E24]">
+                &quot;E-204 coolant error&quot;
               </span>
               .
             </div>
