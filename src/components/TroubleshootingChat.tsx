@@ -77,7 +77,8 @@ const BUILTIN_FAULTS = [
     partName: "Hydraulic Ram / Platen",
     answer:
       "If the Hydraulic Ram / Platen (RAM-P2) is misaligned or sticking:\n\n1. Stop the cycle and mechanically block the ram.\n2. Verify safety guard alignment and check the piston rod for scoring.\n3. Clear any debris on the lower platen before restarting.",
-    safetyNote: "Always mechanically block the ram before reaching into the platen area.",
+    safetyNote:
+      "Always mechanically block the ram before reaching into the platen area.",
   },
   {
     keywords: [
@@ -114,7 +115,8 @@ const BUILTIN_FAULTS = [
     partName: "Main Electrical Breaker",
     answer:
       "For power loss or a tripped breaker, inspect the Main Electrical Breaker (CB-2):\n\n1. Switch the main disconnect OFF.\n2. Apply your LOTO padlock and danger tag.\n3. Verify zero voltage before opening the rear cabinet.",
-    safetyNote: "Do NOT open the rear cabinet without LOTO padlock & zero-voltage check.",
+    safetyNote:
+      "Do NOT open the rear cabinet without LOTO padlock & zero-voltage check.",
   },
   {
     keywords: [
@@ -153,7 +155,10 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const findMatchingHotspot = (searchText: string, targetMachineId?: string) => {
+  const findMatchingHotspot = (
+    searchText: string,
+    targetMachineId?: string
+  ) => {
     const words = searchText
       .toLowerCase()
       .split(/\s+/)
@@ -205,11 +210,16 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
   };
 
   const askGeminiAI = async (userQuestion: string): Promise<Message | null> => {
-    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+    const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
+    console.log(
+      "KEY CHECK:",
+      apiKey ? `${apiKey.slice(0, 6)}... (len=${apiKey.length})` : "MISSING"
+    );
+
     if (!apiKey) {
-  console.error("Gemini error: VITE_GEMINI_API_KEY is missing in build");
-  return null;
-}
+      console.error("Gemini error: VITE_GEMINI_API_KEY is missing in build");
+      return null;
+    }
 
     const hotspotsContext = MACHINE_HOTSPOTS.map((h) => ({
       id: h.id,
@@ -265,15 +275,17 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
       );
 
       if (!res.ok) {
-  const errBody = await res.text();
-  console.error("Gemini API error:", res.status, errBody);
-  return null;
-}
+        const errBody = await res.text();
+        console.error("Gemini API error:", res.status, errBody);
+        return null;
+      }
+
       const data = await res.json();
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) return null;
 
-      const parsed = JSON.parse(rawText);
+      const cleaned = rawText.replace(/```json|```/g, "").trim();
+      const parsed = JSON.parse(cleaned);
       const matchedEntry = entries.find((e) =>
         userQuestion
           .toLowerCase()
@@ -298,9 +310,9 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
             : undefined,
       };
     } catch (err) {
-  console.error("Gemini fetch failed:", err);
-  return null;
-}
+      console.error("Gemini fetch failed:", err);
+      return null;
+    }
   };
 
   const handleAsk = async (e: React.FormEvent) => {
