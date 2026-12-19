@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   Sparkles,
   Send,
@@ -7,9 +7,22 @@ import {
   User,
   MapPin,
   ShieldCheck,
+  Mic,
+  MicOff,
+  Volume2,
+  Square,
+  Globe,
 } from "lucide-react";
 import type { HandoverEntry } from "./HandoverForm";
 import { MACHINE_HOTSPOTS } from "../data/hotspots";
+
+type LangCode = "en-IN" | "hi-IN" | "kn-IN";
+
+const LANG_OPTIONS: { code: LangCode; label: string; aiName: string }[] = [
+  { code: "en-IN", label: "English", aiName: "English" },
+  { code: "hi-IN", label: "हिन्दी", aiName: "Hindi (Devanagari script)" },
+  { code: "kn-IN", label: "ಕನ್ನಡ", aiName: "Kannada (Kannada script)" },
+];
 
 interface Message {
   id: string;
@@ -18,6 +31,7 @@ interface Message {
   safetyNote?: string;
   videoUrl?: string;
   poweredByAI?: boolean;
+  lang?: LangCode;
   locateTarget?: {
     machineId: string;
     pinId: string;
@@ -154,6 +168,81 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
+  const [language, setLanguage] = useState<LangCode>("en-IN");
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const recognitionRef = useRef<any>(null);
+
+  const selectedLangObj =
+    LANG_OPTIONS.find((l) => l.code === language) || LANG_OPTIONS[0];
+
+  const stopSpeech = () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingId(null);
+  };
+
+  const handleSpeak = (msg: Message) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      alert("Speech playback is not supported in this browser.");
+      return;
+    }
+
+    if (speakingId === msg.id) {
+      stopSpeech();
+      return;
+    }
+
+    stopSpeech();
+    const content = msg.safetyNote
+      ? `${msg.text}. Safety warning: ${msg.safetyNote}`
+      : msg.text;
+
+    const utterance = new SpeechSynthesisUtterance(content);
+    utterance.lang = msg.lang || language;
+    utterance.rate = 0.95;
+    utterance.onend = () => setSpeakingId(null);
+    utterance.onerror = () => setSpeakingId(null);
+
+    setSpeakingId(msg.id);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const toggleMic = () => {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+
+    const SpeechRecognition =
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      alert("Voice input requires Chrome or Edge browser.");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = language;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => setListening(true);
+    recognition.onresult = (event: any) => {
+      const transcript = event.results?.[0]?.[0]?.transcript;
+      if (transcript) {
+        setQuery((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      }
+    };
+    recognition.onerror = () => setListening(false);
+    recognition.onend = () => setListening(false);
+
+    recognitionRef.current = recognition;
+    recognition.start();
+  };
 
   const findMatchingHotspot = (
     searchText: string,
@@ -211,15 +300,7 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
 
   const askGeminiAI = async (userQuestion: string): Promise<Message | null> => {
     const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
-    console.log(
-      "KEY CHECK:",
-      apiKey ? `${apiKey.slice(0, 6)}... (len=${apiKey.length})` : "MISSING"
-    );
-
-    if (!apiKey) {
-      console.error("Gemini error: VITE_GEMINI_API_KEY is missing in build");
-      return null;
-    }
+    if (!apiKey) return null;
 
     const hotspotsContext = MACHINE_HOTSPOTS.map((h) => ({
       id: h.id,
@@ -240,6 +321,8 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
     const prompt = `
 You are ShopFloor Twin AI, an expert industrial maintenance engineer assisting an operator on "${machineName}" (ID: ${machineId}).
 
+Respond in ${selectedLangObj.aiName}. Keep recommendedPinId, recommendedMachineId, and recommendedPartName in exact English as provided below.
+
 Available 3D Machine Hotspots (ALL machines):
 ${JSON.stringify(hotspotsContext, null, 2)}
 
@@ -250,8 +333,8 @@ Operator Question: "${userQuestion}"
 
 Respond ONLY with valid JSON (no markdown fences) in this exact shape:
 {
-  "diagnosis": "Clear, concise, step-by-step troubleshooting guidance (2-4 short sentences or numbered steps). Mention past handover logs if relevant. If this is a custom machine without matching hotspots, answer using real industrial maintenance expertise for that machine.",
-  "safetyNote": "One short critical safety warning / what NOT to do.",
+  "diagnosis": "Clear, concise, step-by-step troubleshooting guidance (2-4 short sentences or numbered steps) written in ${selectedLangObj.aiName}. Mention past handover logs if relevant.",
+  "safetyNote": "One short critical safety warning / what NOT to do written in ${selectedLangObj.aiName}.",
   "recommendedPinId": "Exact id from Available 3D Machine Hotspots that best matches the fault (or null if none apply).",
   "recommendedMachineId": "Exact machineId of that pin (or null if none apply).",
   "recommendedPartName": "Exact partName of that pin (or null if none apply)."
@@ -274,11 +357,7 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
         }
       );
 
-      if (!res.ok) {
-        const errBody = await res.text();
-        console.error("Gemini API error:", res.status, errBody);
-        return null;
-      }
+      if (!res.ok) return null;
 
       const data = await res.json();
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -300,6 +379,7 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
         safetyNote: parsed.safetyNote,
         videoUrl: matchedEntry?.videoUrl,
         poweredByAI: true,
+        lang: language,
         locateTarget:
           parsed.recommendedPinId && parsed.recommendedMachineId
             ? {
@@ -309,8 +389,7 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
               }
             : undefined,
       };
-    } catch (err) {
-      console.error("Gemini fetch failed:", err);
+    } catch {
       return null;
     }
   };
@@ -320,17 +399,19 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
     const trimmed = query.trim();
     if (!trimmed || loading) return;
 
+    stopSpeech();
+
     const userMsg: Message = {
       id: Date.now().toString(),
       role: "user",
       text: trimmed,
+      lang: language,
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setQuery("");
     setLoading(true);
 
-    // 1. Try real Gemini AI first
     const aiReply = await askGeminiAI(trimmed);
     if (aiReply) {
       setMessages((prev) => [...prev, aiReply]);
@@ -338,7 +419,6 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
       return;
     }
 
-    // 2. Fallback to saved handovers & built-in SOP knowledge base
     const matchedHandover = entries.find((entry) =>
       trimmed
         .toLowerCase()
@@ -363,6 +443,7 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
         role: "assistant",
         text: `Past fix found on ${machineName}!\n\nOperator ${matchedHandover.operator} (${matchedHandover.shift}, ${matchedHandover.timestamp}) logged:\n"${matchedHandover.summary}"`,
         videoUrl: matchedHandover.videoUrl,
+        lang: "en-IN",
         locateTarget: matchedHotspot
           ? {
               machineId: matchedHotspot.machineId,
@@ -392,6 +473,7 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
         role: "assistant",
         text: `${wrongMachineNote}${builtIn.answer}`,
         safetyNote: builtIn.safetyNote,
+        lang: "en-IN",
         locateTarget: {
           machineId: builtIn.machineId,
           pinId: builtIn.pinId,
@@ -403,6 +485,7 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
         id: (Date.now() + 1).toString(),
         role: "assistant",
         text: `No exact match found for "${trimmed}" on ${machineName}. Try asking about:\n• spindle vibration / humming\n• oil leakage / pressure gauge\n• coolant error / E-204\n• main breaker / LOTO\n• worktable / chips`,
+        lang: "en-IN",
       };
     }
 
@@ -415,23 +498,43 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
       <div className="h-1.5 w-full hazard-stripe" />
 
       <div className="p-5 space-y-4">
-        <div className="space-y-1">
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#FF6B00]/10 px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#FF6B00]">
-            <Sparkles className="h-3 w-3" /> Gemini AI Troubleshooting
-          </span>
-          <h3 className="text-lg font-bold text-[#1A1E24]">
-            Ask About Any Fault or Error Code
-          </h3>
-          <p className="text-xs text-slate-600">
-            Reasons over {machineName}&apos;s handover logs, attached demo
-            clips, and live 3D part locations.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FF6B00]/10 px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#FF6B00]">
+              <Sparkles className="h-3 w-3" /> Gemini AI Voice Troubleshooting
+            </span>
+            <h3 className="text-lg font-bold text-[#1A1E24]">
+              Ask About Any Fault or Error Code
+            </h3>
+            <p className="text-xs text-slate-600">
+              Speak or type in English, हिन्दी, or ಕನ್ನಡ — listens to{" "}
+              {machineName}&apos;s handover logs and 3D locations.
+            </p>
+          </div>
+
+          {/* Language Selector */}
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm">
+            <Globe className="h-3.5 w-3.5 text-[#FF6B00]" />
+            <select
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as LangCode)}
+              className="bg-transparent text-xs font-bold text-[#1A1E24] focus:outline-none cursor-pointer"
+            >
+              {LANG_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
           {messages.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-sm text-slate-600">
-              Ask a question like{" "}
+              Tap the{" "}
+              <span className="font-semibold text-[#FF6B00]">mic button</span>{" "}
+              or type a question like{" "}
               <span className="font-semibold text-[#1A1E24]">
                 &quot;spindle humming&quot;
               </span>
@@ -466,10 +569,39 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
                       : "border border-[#FF6B00]/25 bg-white/95 text-[#1A1E24] shadow-sm"
                   }`}
                 >
-                  {msg.poweredByAI && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
-                      <Sparkles className="h-2.5 w-2.5" /> Live Gemini Analysis
-                    </span>
+                  {msg.role === "assistant" && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {msg.poweredByAI ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                          <Sparkles className="h-2.5 w-2.5" /> Live Gemini
+                          Analysis
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleSpeak(msg)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold cursor-pointer transition ${
+                          speakingId === msg.id
+                            ? "bg-red-100 text-red-700"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {speakingId === msg.id ? (
+                          <>
+                            <Square className="h-2.5 w-2.5 fill-current" />
+                            Stop
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="h-3 w-3" />
+                            Listen
+                          </>
+                        )}
+                      </button>
+                    </div>
                   )}
 
                   <p className="leading-relaxed">{msg.text}</p>
@@ -528,11 +660,32 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
         </div>
 
         <form onSubmit={handleAsk} className="flex gap-2">
+          <button
+            type="button"
+            onClick={toggleMic}
+            title={listening ? "Stop listening" : "Speak fault"}
+            className={`inline-flex items-center justify-center rounded-xl px-3 py-2 text-white shadow-sm cursor-pointer transition ${
+              listening
+                ? "bg-red-600 animate-pulse"
+                : "bg-[#1A1E24] hover:bg-slate-800"
+            }`}
+          >
+            {listening ? (
+              <MicOff className="h-4 w-4" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </button>
+
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Describe any fault, sound, leak, or error code..."
+            placeholder={
+              listening
+                ? `Listening in ${selectedLangObj.label}...`
+                : "Describe any fault, sound, leak, or error code..."
+            }
             className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#1A1E24] focus:border-[#FF6B00] focus:outline-none"
           />
           <button
