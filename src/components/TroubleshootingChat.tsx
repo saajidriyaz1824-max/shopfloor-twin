@@ -1,26 +1,50 @@
 import React, { useState } from "react";
-import { Sparkles, Send, Video, Bot, User } from "lucide-react";
+import { Sparkles, Send, Video, Bot, User, MapPin } from "lucide-react";
 import type { HandoverEntry } from "./HandoverForm";
+import { MACHINE_HOTSPOTS } from "../data/hotspots";
 
 interface Message {
   id: string;
   role: "user" | "assistant";
   text: string;
   videoUrl?: string;
+  locateTarget?: {
+    machineId: string;
+    pinId: string;
+    partName: string;
+  };
 }
 
 interface TroubleshootingChatProps {
   machineName: string;
   entries: HandoverEntry[];
+  onLocateIn3D?: (machineId: string, pinId: string) => void;
 }
 
 export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
   machineName,
   entries,
+  onLocateIn3D,
 }) => {
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
+
+  const findMatchingHotspot = (searchText: string, machineId?: string) => {
+    const words = searchText
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length > 2);
+
+    const pool = machineId
+      ? MACHINE_HOTSPOTS.filter((h) => h.machineId === machineId)
+      : MACHINE_HOTSPOTS;
+
+    return pool.find((h) => {
+      const haystack = `${h.partName} ${h.partCode} ${h.details} ${h.whatNotToDo || ""}`.toLowerCase();
+      return words.some((w) => haystack.includes(w));
+    });
+  };
 
   const handleAsk = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,6 +71,15 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
         )
     );
 
+    const currentMachineId =
+      entries[0]?.machineId ||
+      (machineName.toLowerCase().includes("press") ? "press-01" : "cnc-01");
+
+    const matchedHotspot = findMatchingHotspot(
+      matched ? `${trimmed} ${matched.summary}` : trimmed,
+      matched?.machineId || currentMachineId
+    );
+
     setTimeout(() => {
       const reply: Message = matched
         ? {
@@ -54,11 +87,25 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
             role: "assistant",
             text: `Past fix found on ${machineName}!\n\nOperator ${matched.operator} (${matched.shift}, ${matched.timestamp}) logged:\n"${matched.summary}"`,
             videoUrl: matched.videoUrl,
+            locateTarget: matchedHotspot
+              ? {
+                  machineId: matchedHotspot.machineId,
+                  pinId: matchedHotspot.id,
+                  partName: matchedHotspot.partName,
+                }
+              : undefined,
           }
         : {
             id: (Date.now() + 1).toString(),
             role: "assistant",
             text: `No exact handover match found yet for "${trimmed}" on ${machineName}. Check the 3D SOP View safety warnings or log a new fix in the Handover Log tab once resolved.`,
+            locateTarget: matchedHotspot
+              ? {
+                  machineId: matchedHotspot.machineId,
+                  pinId: matchedHotspot.id,
+                  partName: matchedHotspot.partName,
+                }
+              : undefined,
           };
 
       setMessages((prev) => [...prev, reply]);
@@ -89,11 +136,11 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
             <div className="rounded-xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-sm text-slate-600">
               Ask a question like{" "}
               <span className="font-semibold text-[#1A1E24]">
-                &quot;spindle vibration&quot;
+                &quot;spindle humming&quot;
               </span>{" "}
               or{" "}
               <span className="font-semibold text-[#1A1E24]">
-                &quot;E-204 coolant error&quot;
+                &quot;manifold O-ring&quot;
               </span>
               .
             </div>
@@ -119,6 +166,21 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
                   }`}
                 >
                   <p>{msg.text}</p>
+
+                  {msg.locateTarget && onLocateIn3D && (
+                    <button
+                      onClick={() =>
+                        onLocateIn3D(
+                          msg.locateTarget!.machineId,
+                          msg.locateTarget!.pinId
+                        )
+                      }
+                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-[#FF6B00] px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#e55f00] cursor-pointer transition"
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      Locate {msg.locateTarget.partName} in 3D
+                    </button>
+                  )}
 
                   {msg.videoUrl && (
                     <div className="mt-2.5 rounded-xl border border-slate-200 bg-white p-2 space-y-1">

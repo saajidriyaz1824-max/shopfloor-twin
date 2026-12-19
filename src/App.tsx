@@ -129,6 +129,27 @@ export default function App() {
     }
   }, [handovers]);
 
+  // Read ?machine=...&pin=... from the URL on page load (QR Deep-Linking)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const machineParam = params.get("machine");
+    const pinParam = params.get("pin");
+
+    if (machineParam) {
+      const found = MACHINES.find(
+        (m) => m.id.toLowerCase() === machineParam.toLowerCase()
+      );
+      if (found) {
+        setSelectedMachineId(found.id);
+        setActiveTab("3d sop");
+      }
+    }
+    if (pinParam) {
+      setSelectedHotspotId(pinParam);
+      setActiveTab("3d sop");
+    }
+  }, []);
+
   const machine =
     MACHINES.find((m) => m.id === selectedMachineId) || MACHINES[0];
   const machineHandovers = handovers.filter((h) => h.machineId === machine.id);
@@ -140,8 +161,15 @@ export default function App() {
     if (found) {
       setSelectedMachineId(found.id);
       setSelectedHotspotId(null);
+      setActiveTab("3d sop");
     }
     setShowScanner(false);
+  };
+
+  const handleLocateIn3D = (machineId: string, pinId: string) => {
+    setSelectedMachineId(machineId);
+    setSelectedHotspotId(pinId);
+    setActiveTab("3d sop");
   };
 
   const handleAddHandover = (entry: HandoverEntry) => {
@@ -316,6 +344,7 @@ export default function App() {
             <TroubleshootingChat
               machineName={machine.name}
               entries={machineHandovers}
+              onLocateIn3D={handleLocateIn3D}
             />
           )}
 
