@@ -1,13 +1,15 @@
 import React from "react";
-import { History, User, Clock, Video } from "lucide-react";
+import { History, User, Clock, Video, Trash2 } from "lucide-react";
 import type { HandoverEntry } from "./HandoverForm";
 
 interface ExperienceTimelineProps {
   entries: HandoverEntry[];
+  onDeleteEntry?: (id: string) => void;
 }
 
 export const ExperienceTimeline: React.FC<ExperienceTimelineProps> = ({
   entries,
+  onDeleteEntry,
 }) => {
   return (
     <div className="glass-panel rounded-2xl overflow-hidden">
@@ -50,10 +52,22 @@ export const ExperienceTimeline: React.FC<ExperienceTimelineProps> = ({
                       {entry.shift}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                    <Clock className="h-3 w-3" />
-                    {entry.timestamp}
-                  </span>
+
+                  <div className="inline-flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                      <Clock className="h-3 w-3" />
+                      {entry.timestamp}
+                    </span>
+                    {onDeleteEntry && (
+                      <button
+                        onClick={() => onDeleteEntry(entry.id)}
+                        title="Delete entry"
+                        className="rounded-lg p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer transition"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <p className="text-sm text-slate-800 whitespace-pre-wrap">

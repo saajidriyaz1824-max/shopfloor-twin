@@ -176,6 +176,10 @@ export default function App() {
     setHandovers((prev) => [entry, ...prev]);
   };
 
+  const handleDeleteHandover = (id: string) => {
+    setHandovers((prev) => prev.filter((entry) => entry.id !== id));
+  };
+
   return (
     <div className="min-h-screen text-[#14181E] flex flex-col">
       {/* Top Anodized Steel Header */}
@@ -384,7 +388,10 @@ export default function App() {
           )}
 
           {activeTab === "timeline" && (
-            <ExperienceTimeline entries={machineHandovers} />
+            <ExperienceTimeline
+              entries={machineHandovers}
+              onDeleteEntry={handleDeleteHandover}
+            />
           )}
         </div>
       </main>
