@@ -7,6 +7,11 @@ import {
   ShieldAlert,
   History,
   PenSquare,
+  Cpu,
+  Activity,
+  Database,
+  CheckCircle2,
+  Wrench,
 } from "lucide-react";
 import { QrScannerModal } from "./components/QrScannerModal";
 import { Machine3DViewer } from "./components/Machine3DViewer";
@@ -125,6 +130,7 @@ export default function App() {
 
   const machine =
     MACHINES.find((m) => m.id === selectedMachineId) || MACHINES[0];
+  const machineHandovers = handovers.filter((h) => h.machineId === machine.id);
 
   const handleScanSuccess = (scannedId: string) => {
     const found = MACHINES.find(
@@ -141,27 +147,38 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen text-[#1A1E24]">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-[#1A1E24]/95 backdrop-blur-md text-white border-b-2 border-[#FF6B00] px-4 py-3 shadow-sm">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-white">
-              ShopFloor Twin
-            </h1>
-            <p className="text-xs text-slate-300">
-              3D SOPs, AI Troubleshooting &amp; Operator Knowledge Transfer
-            </p>
+    <div className="min-h-screen text-[#14181E] flex flex-col">
+      {/* Top Anodized Steel Header */}
+      <header className="sticky top-0 z-30 bg-[#14181E]/95 backdrop-blur-md text-white border-b-2 border-[#FF6B00] shadow-lg">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FF6B00] text-white shadow-md shadow-[#FF6B00]/30">
+              <Cpu className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-extrabold tracking-tight text-white">
+                  ShopFloor Twin
+                </h1>
+                <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  Live
+                </span>
+              </div>
+              <p className="text-[11px] font-medium text-slate-300">
+                3D SOPs • AI Troubleshooting • Operator Handover Memory
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <select
               value={selectedMachineId}
               onChange={(e) => setSelectedMachineId(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-[#FF6B00] focus:outline-none"
+              className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold text-white backdrop-blur-sm focus:border-[#FF6B00] focus:outline-none cursor-pointer"
             >
               {MACHINES.map((m) => (
-                <option key={m.id} value={m.id}>
+                <option key={m.id} value={m.id} className="text-[#14181E]">
                   {m.name} ({m.code})
                 </option>
               ))}
@@ -169,7 +186,7 @@ export default function App() {
 
             <button
               onClick={() => setShowScanner(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF6B00] px-4 py-2 text-sm font-semibold text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/25 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF6B00] px-4 py-2 text-sm font-bold text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/30 transition cursor-pointer"
             >
               <QrCode className="h-4 w-4" />
               Scan QR
@@ -178,53 +195,125 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="mx-auto max-w-6xl px-4 py-6 space-y-5">
-        {/* Selected Machine Banner */}
-        <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-          <div>
-            <h2 className="text-lg font-bold text-[#1A1E24]">{machine.name}</h2>
-            <p className="text-xs text-slate-600">
-              ID: {machine.id} • {machine.location}
-            </p>
-          </div>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              machine.status === "Operational"
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-amber-50 text-amber-700"
-            }`}
-          >
-            {machine.status}
-          </span>
-        </div>
+      {/* Main Workspace */}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 space-y-5">
+        {/* Machine Console Banner */}
+        <section className="glass-panel rounded-2xl overflow-hidden">
+          <div className="h-1.5 w-full hazard-stripe" />
+          <div className="flex flex-wrap items-center justify-between gap-4 p-5">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-[#14181E] px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider text-white">
+                  {machine.code}
+                </span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {machine.location}
+                </span>
+              </div>
+              <h2 className="text-2xl font-extrabold tracking-tight text-[#14181E]">
+                {machine.name}
+              </h2>
+            </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition cursor-pointer ${
-                activeTab === tab.id
-                  ? "bg-[#FF6B00] text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/25"
-                  : "border border-slate-200 bg-white/80 text-slate-700 hover:bg-white"
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide ${
+                machine.status === "Operational"
+                  ? "border-emerald-300 bg-emerald-50/90 text-emerald-800"
+                  : "border-amber-300 bg-amber-50/90 text-amber-800"
               }`}
             >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
-        </div>
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {machine.status}
+            </span>
+          </div>
+        </section>
 
-        {/* Active Tab View */}
+        {/* Hardware Telemetry KPI Strip */}
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="kpi-card rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FF6B00]/12 text-[#FF6B00]">
+              <Activity className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Unit Status
+              </p>
+              <p className="text-sm font-extrabold text-[#14181E]">
+                {machine.status === "Operational" ? "Online" : "Check"}
+              </p>
+            </div>
+          </div>
+
+          <div className="kpi-card rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#14181E]/10 text-[#14181E]">
+              <Wrench className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Logged Fixes
+              </p>
+              <p className="text-sm font-extrabold text-[#14181E]">
+                {machineHandovers.length}{" "}
+                {machineHandovers.length === 1 ? "Entry" : "Entries"}
+              </p>
+            </div>
+          </div>
+
+          <div className="kpi-card rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600/12 text-emerald-700">
+              <Database className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                AI Memory
+              </p>
+              <p className="text-sm font-extrabold text-[#14181E]">Synced</p>
+            </div>
+          </div>
+
+          <div className="kpi-card rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700">
+              <ShieldAlert className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Active Shift
+              </p>
+              <p className="text-sm font-extrabold text-[#14181E]">Day Shift</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Tactile Dock Navigation Tabs */}
+        <nav className="glass-panel rounded-2xl p-1.5 flex flex-wrap gap-1.5">
+          {TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-bold transition cursor-pointer ${
+                  isActive
+                    ? "bg-[#FF6B00] text-white shadow-md shadow-[#FF6B00]/30"
+                    : "text-slate-700 hover:bg-[#14181E]/6 hover:text-[#14181E]"
+                }`}
+              >
+                {tab.icon}
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Active Tab Content */}
         <div>
           {activeTab === "troubleshoot" && (
             <TroubleshootingChat
               machineName={machine.name}
-              entries={handovers.filter((h) => h.machineId === machine.id)}
+              entries={machineHandovers}
             />
           )}
+
           {activeTab === "interview" && (
             <KnowledgeDiscoveryChat machineId={machine.id} />
           )}
@@ -251,12 +340,15 @@ export default function App() {
           )}
 
           {activeTab === "timeline" && (
-            <ExperienceTimeline
-              entries={handovers.filter((h) => h.machineId === machine.id)}
-            />
+            <ExperienceTimeline entries={machineHandovers} />
           )}
         </div>
       </main>
+
+      {/* Subtle Industrial Footer */}
+      <footer className="mt-6 border-t border-[#14181E]/10 bg-white/40 backdrop-blur-sm py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        ShopFloor Twin • Industrial Safety Console • Team BraveBricks
+      </footer>
 
       {/* QR Scanner Modal */}
       {showScanner && (
