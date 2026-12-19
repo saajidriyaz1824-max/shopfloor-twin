@@ -5,14 +5,14 @@ export interface MachineHotspot {
   partCode: string;
   type: "warning" | "part";
   severity?: "high" | "medium";
-  position: string; // "x y z" — fine-tune via modelviewer.dev/editor
+  position: string; // "x y z" from modelviewer.dev/editor
   normal: string;   // "nx ny nz" — direction the pin faces
   details: string;
   whatNotToDo?: string;
 }
 
 export const MACHINE_HOTSPOTS: MachineHotspot[] = [
-  // ── CNC Milling Machine (cnc-01) ──────────────────────────────────
+  // ── CNC Milling Machine (cnc-01) — Exact coordinates from your .glb ──
   {
     id: "cnc-spindle",
     machineId: "cnc-01",
@@ -20,10 +20,12 @@ export const MACHINE_HOTSPOTS: MachineHotspot[] = [
     partCode: "ER-32 Collet",
     type: "warning",
     severity: "high",
-    position: "0.0 0.8 0.3",
-    normal: "0 0 1",
-    details: "Clean ER-32 collet nut and torque to 45 Nm if humming occurs above 4000 RPM.",
-    whatNotToDo: "Do NOT over-torque past 45 Nm or run spindle with a loose collet.",
+    position: "17.51m 96.69m -55.63m",
+    normal: "-0.96m -0.03m -0.28m",
+    details:
+      "Clean ER-32 collet nut and torque to 45 Nm if humming occurs above 4000 RPM.",
+    whatNotToDo:
+      "Do NOT over-torque past 45 Nm or run spindle with a loose collet.",
   },
   {
     id: "cnc-breaker",
@@ -32,10 +34,12 @@ export const MACHINE_HOTSPOTS: MachineHotspot[] = [
     partCode: "CB-2",
     type: "warning",
     severity: "high",
-    position: "-0.55 0.5 0.2",
-    normal: "-1 0 0",
-    details: "Primary power isolation point before opening the rear cabinet.",
-    whatNotToDo: "Do NOT service servo drives without Lockout/Tagout (LOTO).",
+    position: "-300.61m -1.47m -107.94m",
+    normal: "-1m 0m 0m",
+    details:
+      "Primary power isolation point before opening the rear cabinet.",
+    whatNotToDo:
+      "Do NOT service servo drives without Lockout/Tagout (LOTO).",
   },
   {
     id: "cnc-coolant",
@@ -43,9 +47,10 @@ export const MACHINE_HOTSPOTS: MachineHotspot[] = [
     partName: "Coolant Tank & Pump",
     partCode: "COOL-02",
     type: "part",
-    position: "0.6 0.3 0.2",
-    normal: "1 0 0",
-    details: "Check coolant level and filter screen at the start of every shift.",
+    position: "243.06m -31.86m 221.82m",
+    normal: "0m 0m 1m",
+    details:
+      "Check coolant level and filter screen at the start of every shift.",
   },
   {
     id: "cnc-bed",
@@ -53,9 +58,10 @@ export const MACHINE_HOTSPOTS: MachineHotspot[] = [
     partName: "Worktable / T-Slot Bed",
     partCode: "TBL-A1",
     type: "part",
-    position: "0.0 0.35 0.45",
-    normal: "0 1 0",
-    details: "Clear metal chips before clamping a new workpiece.",
+    position: "-158.11m -63.30m 208.72m",
+    normal: "0m 0m 1m",
+    details:
+      "Clear metal chips before clamping a new workpiece.",
   },
 
   // ── Hydraulic Press (press-01) ────────────────────────────────────
@@ -69,7 +75,8 @@ export const MACHINE_HOTSPOTS: MachineHotspot[] = [
     position: "0.0 0.6 0.25",
     normal: "0 0 1",
     details: "Inspect around the manifold seal for oil seepage.",
-    whatNotToDo: "Do NOT loosen fittings while the hydraulic line is pressurized.",
+    whatNotToDo:
+      "Do NOT loosen fittings while the hydraulic line is pressurized.",
   },
   {
     id: "press-gauge",
