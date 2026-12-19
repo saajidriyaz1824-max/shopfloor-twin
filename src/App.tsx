@@ -12,7 +12,6 @@ import {
   Database,
   CheckCircle2,
   Wrench,
-  Plus,
 } from "lucide-react";
 import { QrScannerModal } from "./components/QrScannerModal";
 import { Machine3DViewer } from "./components/Machine3DViewer";
@@ -23,7 +22,10 @@ import { VerificationAndPartsCard } from "./components/VerificationAndPartsCard"
 import { HandoverForm, type HandoverEntry } from "./components/HandoverForm";
 import { ExperienceTimeline } from "./components/ExperienceTimeline";
 import { InteractiveHotspots } from "./components/InteractiveHotspots";
-import { AddMachineModal, type DynamicMachine } from "./components/AddMachineModal";
+import {
+  MachineSearch,
+  type SearchableMachine,
+} from "./components/MachineSearch";
 
 type TabId =
   | "troubleshoot"
@@ -33,7 +35,7 @@ type TabId =
   | "handover"
   | "timeline";
 
-const SEED_MACHINES: DynamicMachine[] = [
+const SEED_MACHINES: SearchableMachine[] = [
   {
     id: "cnc-01",
     name: "CNC Milling Machine",
@@ -89,7 +91,7 @@ export default function App() {
   const MACHINES_STORAGE_KEY = "shopfloor_twin_machines_v1";
   const STORAGE_KEY = "shopfloor_twin_handovers_v1";
 
-  const [machines, setMachines] = useState<DynamicMachine[]>(() => {
+  const [machines, setMachines] = useState<SearchableMachine[]>(() => {
     try {
       const saved = localStorage.getItem(MACHINES_STORAGE_KEY);
       return saved ? JSON.parse(saved) : SEED_MACHINES;
@@ -109,7 +111,6 @@ export default function App() {
   const [selectedMachineId, setSelectedMachineId] = useState("cnc-01");
   const [activeTab, setActiveTab] = useState<TabId>("troubleshoot");
   const [showScanner, setShowScanner] = useState(false);
-  const [showAddMachine, setShowAddMachine] = useState(false);
   const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>(null);
 
   const SEED_HANDOVERS: HandoverEntry[] = [
@@ -201,11 +202,17 @@ export default function App() {
     setHandovers((prev) => prev.filter((entry) => entry.id !== id));
   };
 
-  const handleAddMachine = (newMachine: DynamicMachine) => {
+  const handleSelectSearchedMachine = (selected: SearchableMachine) => {
+    setSelectedMachineId(selected.id);
+    setSelectedHotspotId(null);
+    setActiveTab("3d sop");
+  };
+
+  const handleCreateSearchedMachine = (newMachine: SearchableMachine) => {
     setMachines((prev) => [...prev, newMachine]);
     setSelectedMachineId(newMachine.id);
     setSelectedHotspotId(null);
-    setActiveTab("troubleshoot");
+    setActiveTab("3d sop");
   };
 
   return (
@@ -233,33 +240,16 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={selectedMachineId}
-              onChange={(e) => {
-                setSelectedMachineId(e.target.value);
-                setSelectedHotspotId(null);
-              }}
-              className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold text-white backdrop-blur-sm focus:border-[#FF6B00] focus:outline-none cursor-pointer"
-            >
-              {machines.map((m) => (
-                <option key={m.id} value={m.id} className="text-[#14181E]">
-                  {m.name} ({m.code})
-                </option>
-              ))}
-            </select>
-
-            <button
-              onClick={() => setShowAddMachine(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-bold text-white hover:bg-white/20 transition cursor-pointer"
-            >
-              <Plus className="h-4 w-4 text-[#FF6B00]" />
-              Add Machine
-            </button>
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <MachineSearch
+              machines={machines}
+              onSelectMachine={handleSelectSearchedMachine}
+              onCreateMachine={handleCreateSearchedMachine}
+            />
 
             <button
               onClick={() => setShowScanner(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF6B00] px-4 py-2 text-sm font-bold text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/30 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF6B00] px-4 py-2 text-sm font-bold text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/30 transition cursor-pointer shrink-0"
             >
               <QrCode className="h-4 w-4" />
               Scan QR
@@ -400,10 +390,22 @@ export default function App() {
 
           {activeTab === "3d sop" && (
             <div className="space-y-4">
+              {machine.description && (
+                <div className="glass-panel rounded-2xl p-4 border-l-4 border-[#FF6B00]">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#FF6B00]">
+                    Machine Overview
+                  </p>
+                  <p className="mt-1 text-sm text-slate-700 leading-relaxed">
+                    {machine.description}
+                  </p>
+                </div>
+              )}
+
               <Machine3DViewer
                 modelUrl={machine.modelUrl}
                 title={machine.name}
                 machineId={machine.id}
+                generatedParts={machine.generatedParts}
                 selectedHotspotId={selectedHotspotId}
                 onSelectHotspot={setSelectedHotspotId}
                 onFaultCleared={(mId, partName, partCode) => {
@@ -466,14 +468,6 @@ export default function App() {
         <QrScannerModal
           onScanSuccess={handleScanSuccess}
           onClose={() => setShowScanner(false)}
-        />
-      )}
-
-      {/* Add Any Machine Modal */}
-      {showAddMachine && (
-        <AddMachineModal
-          onAdd={handleAddMachine}
-          onClose={() => setShowAddMachine(false)}
         />
       )}
     </div>
