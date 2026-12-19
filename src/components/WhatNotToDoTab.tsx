@@ -63,7 +63,38 @@ export const WhatNotToDoTab: React.FC<WhatNotToDoTabProps> = ({
   machineId,
 }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const items = WARNINGS.filter((w) => w.machineId === machineId);
+  const machineItems = WARNINGS.filter((w) => w.machineId === machineId);
+const items =
+  machineItems.length > 0
+    ? machineItems
+    : [
+        {
+          id: `${machineId}-loto`,
+          machineId,
+          partCode: "GEN-LOTO",
+          title: "Power Isolation & Lockout",
+          doNotDo:
+            "Open guards, panels, or housings before powering OFF and applying a LOTO padlock.",
+          doInstead:
+            "Shut down the unit, isolate main energy sources, apply padlock & tag, and verify zero energy.",
+          riskLevel: "Critical" as const,
+          consequence:
+            "Unexpected startup or stored electrical/pneumatic energy can cause severe injury.",
+        },
+        {
+          id: `${machineId}-pressure`,
+          machineId,
+          partCode: "GEN-PRS",
+          title: "Pressure & Thermal Hazards",
+          doNotDo:
+            "Loosen valves, hoses, or fittings while the system is pressurized or above operating temp.",
+          doInstead:
+            "Bleed trapped pressure to 0 bar, allow components to cool, and wear required PPE.",
+          riskLevel: "High" as const,
+          consequence:
+            "Sudden pressure release or hot surfaces can cause burns or flying-debris injury.",
+        },
+      ];
 
   return (
     <div className="glass-panel rounded-2xl overflow-hidden">

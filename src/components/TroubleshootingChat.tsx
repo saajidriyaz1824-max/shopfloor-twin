@@ -206,7 +206,10 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
 
   const askGeminiAI = async (userQuestion: string): Promise<Message | null> => {
     const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-    if (!apiKey) return null;
+    if (!apiKey) {
+  console.error("Gemini error: VITE_GEMINI_API_KEY is missing in build");
+  return null;
+}
 
     const hotspotsContext = MACHINE_HOTSPOTS.map((h) => ({
       id: h.id,
@@ -261,7 +264,11 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
         }
       );
 
-      if (!res.ok) return null;
+      if (!res.ok) {
+  const errBody = await res.text();
+  console.error("Gemini API error:", res.status, errBody);
+  return null;
+}
       const data = await res.json();
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) return null;
@@ -290,9 +297,10 @@ Respond ONLY with valid JSON (no markdown fences) in this exact shape:
               }
             : undefined,
       };
-    } catch {
-      return null;
-    }
+    } catch (err) {
+  console.error("Gemini fetch failed:", err);
+  return null;
+}
   };
 
   const handleAsk = async (e: React.FormEvent) => {

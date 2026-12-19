@@ -61,7 +61,11 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
   const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
   const [clearedFaults, setClearedFaults] = useState<Record<string, string>>({});
 
-  const pins = MACHINE_HOTSPOTS.filter((h) => h.machineId === machineId);
+  const machinePins = MACHINE_HOTSPOTS.filter((h) => h.machineId === machineId);
+const pins =
+  machinePins.length > 0
+    ? machinePins
+    : MACHINE_HOTSPOTS.filter((h) => h.machineId === "cnc-01");
   const selected: MachineHotspot | null =
     pins.find((h) => h.id === selectedHotspotId) || null;
 
