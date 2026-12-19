@@ -31,20 +31,34 @@ export const TroubleshootingChat: React.FC<TroubleshootingChatProps> = ({
   const [loading, setLoading] = useState(false);
 
   const findMatchingHotspot = (searchText: string, machineId?: string) => {
-    const words = searchText
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((w) => w.length > 2);
+  const q = searchText.toLowerCase();
+  const words = q.split(/\s+/).filter((w) => w.length > 2);
 
-    const pool = machineId
-      ? MACHINE_HOTSPOTS.filter((h) => h.machineId === machineId)
-      : MACHINE_HOTSPOTS;
+  const pool = machineId
+    ? MACHINE_HOTSPOTS.filter((h) => h.machineId === machineId)
+    : MACHINE_HOTSPOTS;
 
-    return pool.find((h) => {
-      const haystack = `${h.partName} ${h.partCode} ${h.details} ${h.whatNotToDo || ""}`.toLowerCase();
-      return words.some((w) => haystack.includes(w));
-    });
-  };
+  let bestPin = null;
+  let bestScore = 0;
+
+  for (const h of pool) {
+    let score = 0;
+    const nameAndCode = `${h.partName} ${h.partCode}`.toLowerCase();
+    const details = `${h.details} ${h.whatNotToDo || ""}`.toLowerCase();
+
+    for (const w of words) {
+      if (nameAndCode.includes(w)) score += 3; // High priority for part name/code
+      else if (details.includes(w)) score += 1; // Secondary priority for description
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestPin = h;
+    }
+  }
+
+  return bestScore > 0 ? bestPin : null;
+};
 
   const handleAsk = async (e: React.FormEvent) => {
     e.preventDefault();

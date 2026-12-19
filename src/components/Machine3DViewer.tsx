@@ -1,5 +1,13 @@
-import React, { useRef, useEffect } from "react";
-import { AlertTriangle, Wrench, X, ShieldAlert, RotateCcw } from "lucide-react";
+import React, { useRef, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Wrench,
+  X,
+  ShieldAlert,
+  RotateCcw,
+  CheckCircle2,
+  ShieldCheck,
+} from "lucide-react";
 import { MACHINE_HOTSPOTS, type MachineHotspot } from "../data/hotspots";
 
 const ModelViewer = "model-viewer" as any;
@@ -12,6 +20,24 @@ interface Machine3DViewerProps {
   onSelectHotspot: (id: string | null) => void;
 }
 
+const LOTO_STEPS: Record<string, string[]> = {
+  "cnc-breaker": [
+    "Main disconnect switched to OFF",
+    "Padlock & personal danger tag applied",
+    "Zero voltage verified before opening cabinet",
+  ],
+  "cnc-spindle": [
+    "Spindle fully stopped (0 RPM)",
+    "E-Stop engaged & air line isolated",
+    "ER-32 collet wrench ready (max 45 Nm)",
+  ],
+  "press-manifold": [
+    "Hydraulic pump powered OFF",
+    "Line pressure gauge reads 0 bar",
+    "Ram mechanically blocked / supported",
+  ],
+};
+
 export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
   modelUrl,
   title,
@@ -20,28 +46,35 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
   onSelectHotspot,
 }) => {
   const viewerRef = useRef<any>(null);
+  const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
+
   const pins = MACHINE_HOTSPOTS.filter((h) => h.machineId === machineId);
   const selected: MachineHotspot | null =
     pins.find((h) => h.id === selectedHotspotId) || null;
 
-  // Smoothly zoom the 3D camera to the selected hotspot (or reset when cleared)
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!viewer) return;
 
     if (selected) {
-      // Move camera target directly to the pin's exact 3D coordinates
       viewer.cameraTarget = selected.position;
-      // Zoom in closer (adjust the 3rd value if too close/far for your model)
       viewer.cameraOrbit = "auto auto 45%";
       viewer.autoRotate = false;
     } else {
-      // Reset back to full machine view
       viewer.cameraTarget = "auto auto auto";
       viewer.cameraOrbit = "auto auto auto";
       viewer.autoRotate = true;
     }
   }, [selected, machineId]);
+
+  const lotoSteps = selected ? LOTO_STEPS[selected.id] || [] : [];
+  const allLotoChecked =
+    lotoSteps.length > 0 &&
+    lotoSteps.every((_, idx) => checkedSteps[`${selected?.id}-${idx}`]);
+
+  const toggleStep = (key: string) => {
+    setCheckedSteps((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   return (
     <div className="glass-panel rounded-2xl overflow-hidden relative">
@@ -53,7 +86,8 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
             {title} — 3D Interactive Map
           </h3>
           <p className="text-xs text-slate-600">
-            Click any pin on the 3D model or a part card below to zoom in and inspect it.
+            Click any pin on the 3D model or a part card below to zoom in and
+            inspect it.
           </p>
         </div>
 
@@ -122,7 +156,7 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
         </ModelViewer>
 
         {selected && (
-          <div className="absolute bottom-4 right-4 z-10 w-80 max-w-[calc(100%-2rem)] rounded-2xl border border-slate-300 bg-white/92 p-4 shadow-xl backdrop-blur-md space-y-2.5">
+          <div className="absolute bottom-4 right-4 z-10 w-80 max-w-[calc(100%-2rem)] rounded-2xl border border-slate-300 bg-white/95 p-4 shadow-xl backdrop-blur-md space-y-2.5">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <span
@@ -163,6 +197,49 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
                 <p className="text-[11px] font-semibold text-red-800 leading-snug">
                   {selected.whatNotToDo}
                 </p>
+              </div>
+            )}
+
+            {/* LOTO Safety Sign-Off Checklist */}
+            {lotoSteps.length > 0 && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#FF6B00]" />
+                    LOTO Sign-Off
+                  </span>
+                  {allLotoChecked && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+                      <CheckCircle2 className="h-3 w-3" /> Verified
+                    </span>
+                  )}
+                </div>
+
+                {lotoSteps.map((step, idx) => {
+                  const key = `${selected.id}-${idx}`;
+                  return (
+                    <label
+                      key={key}
+                      className="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!checkedSteps[key]}
+                        onChange={() => toggleStep(key)}
+                        className="mt-0.5 accent-[#FF6B00] cursor-pointer"
+                      />
+                      <span
+                        className={
+                          checkedSteps[key]
+                            ? "line-through text-slate-400"
+                            : ""
+                        }
+                      >
+                        {step}
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
             )}
           </div>
