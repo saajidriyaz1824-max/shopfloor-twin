@@ -5,8 +5,8 @@ export interface MachineHotspot {
   partCode: string;
   type: "warning" | "part";
   severity?: "high" | "medium";
-  position: string; // "x y z" from modelviewer.dev/editor
-  normal: string;   // "nx ny nz" — direction the pin faces
+  position: string;
+  normal: string;
   details: string;
   whatNotToDo?: string;
 }
@@ -64,7 +64,7 @@ export const MACHINE_HOTSPOTS: MachineHotspot[] = [
       "Clear metal chips before clamping a new workpiece.",
   },
 
-  // ── Hydraulic Press (press-01) ────────────────────────────────────
+  // ── Hydraulic Press (press-01) — Calculated from your glTF nodes ───
   {
     id: "press-manifold",
     machineId: "press-01",
@@ -72,8 +72,8 @@ export const MACHINE_HOTSPOTS: MachineHotspot[] = [
     partCode: "HYD-OR-14",
     type: "warning",
     severity: "high",
-    position: "0.0 0.6 0.25",
-    normal: "0 0 1",
+    position: "-0.46m -0.12m -0.19m",
+    normal: "0m 0m 1m",
     details: "Inspect around the manifold seal for oil seepage.",
     whatNotToDo:
       "Do NOT loosen fittings while the hydraulic line is pressurized.",
@@ -85,8 +85,8 @@ export const MACHINE_HOTSPOTS: MachineHotspot[] = [
     partCode: "TMP-01",
     type: "warning",
     severity: "medium",
-    position: "0.45 0.75 0.2",
-    normal: "1 0 0",
+    position: "-0.80m -0.08m -0.53m",
+    normal: "-1m 0m 0m",
     details: "Normal operating temperature is around 45°C–55°C.",
     whatNotToDo: "Do NOT continue pressing if oil temperature exceeds 65°C.",
   },
@@ -96,8 +96,8 @@ export const MACHINE_HOTSPOTS: MachineHotspot[] = [
     partName: "Hydraulic Ram / Platen",
     partCode: "RAM-P2",
     type: "part",
-    position: "0.0 0.4 0.3",
-    normal: "0 0 1",
+    position: "0.00m 0.00m -0.21m",
+    normal: "0m 0m 1m",
     details: "Verify safety guard alignment before each cycle.",
   },
 ];
