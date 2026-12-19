@@ -143,7 +143,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
       {/* Header */}
-      <header className="border-b border-slate-200 bg-white">
+      <header className="sticky top-0 z-30 bg-[#1A1E24]/95 backdrop-blur-md text-white border-b-2 border-[#FF6B00] px-4 py-3 shadow-sm">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900">
@@ -169,7 +169,7 @@ export default function App() {
 
             <button
               onClick={() => setShowScanner(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-blue-700 cursor-pointer"
+              className="rounded-xl bg-[#FF6B00] px-4 py-2 text-sm font-semibold text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/25 cursor-pointer"
             >
               <QrCode className="h-4 w-4" />
               Scan QR
@@ -207,7 +207,7 @@ export default function App() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition cursor-pointer ${
                 activeTab === tab.id
-                  ? "bg-slate-900 text-white shadow-sm"
+                  ? "bg-[#FF6B00] text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/25 shadow-sm"
                   : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
