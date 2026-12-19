@@ -22,6 +22,7 @@ import { VerificationAndPartsCard } from "./components/VerificationAndPartsCard"
 import { HandoverForm, type HandoverEntry } from "./components/HandoverForm";
 import { ExperienceTimeline } from "./components/ExperienceTimeline";
 import { InteractiveHotspots } from "./components/InteractiveHotspots";
+import { QRCodeCard } from "./components/QRCodeCard";
 import {
   MachineSearch,
   type SearchableMachine,
@@ -432,6 +433,12 @@ export default function App() {
                 selectedHotspotId={selectedHotspotId}
                 onSelectHotspot={setSelectedHotspotId}
               />
+              <QRCodeCard
+  machineId={machine.id}
+  machineName={machine.name}
+  machineCode={machine.code}
+  location={machine.location}
+        />
             </div>
           )}
 
