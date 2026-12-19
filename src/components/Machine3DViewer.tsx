@@ -77,12 +77,77 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
   const staticPins = MACHINE_HOTSPOTS.filter((h) => h.machineId === machineId);
   const isSchematic = staticPins.length === 0;
 
+  const displayParts: GeneratedPart[] =
+    generatedParts && generatedParts.length > 0
+      ? generatedParts
+      : [
+          {
+            id: `${machineId}-motor`,
+            partName: "Main Drive Motor",
+            partCode: "MTR-01",
+            type: "warning",
+            severity: "high",
+            details: `Primary drive unit for ${title}. Check for overheating or abnormal humming.`,
+            whatNotToDo:
+              "Do not open motor housing before locking out main power.",
+            lotoSteps: [
+              "Turn main disconnect switch OFF",
+              "Apply LOTO padlock and danger tag",
+              "Verify zero voltage",
+            ],
+            x: -60,
+            y: 5,
+            z: 10,
+            w: 78,
+            h: 56,
+            color: "#334155",
+          },
+          {
+            id: `${machineId}-panel`,
+            partName: "Control & LOTO Panel",
+            partCode: "CTL-02",
+            type: "warning",
+            severity: "high",
+            details: "Emergency stop, gauges, and main isolation breaker.",
+            whatNotToDo: "Never bypass interlocks or E-Stop circuits.",
+            lotoSteps: [
+              "Engage E-Stop button",
+              "Isolate control breaker",
+              "Confirm LEDs are off",
+            ],
+            x: 55,
+            y: -15,
+            z: 35,
+            w: 66,
+            h: 64,
+            color: "#FF6B00",
+          },
+          {
+            id: `${machineId}-core`,
+            partName: "Core Operating Assembly",
+            partCode: "ASM-03",
+            type: "part",
+            details: `Main mechanical section of ${title}. Inspect seals, fasteners, and wear surfaces.`,
+            whatNotToDo: "Do not reach into moving assemblies while energized.",
+            lotoSteps: [
+              "Wait for zero motion",
+              "Bleed residual pressure",
+              "Install mechanical block",
+            ],
+            x: 0,
+            y: 25,
+            z: -20,
+            w: 96,
+            h: 46,
+            color: "#475569",
+          },
+        ];
+
   const selectedStatic: MachineHotspot | null =
     staticPins.find((h) => h.id === selectedHotspotId) || null;
-  const selectedGen: GeneratedPart | null =
-    isSchematic && generatedParts
-      ? generatedParts.find((p) => p.id === selectedHotspotId) || null
-      : null;
+  const selectedGen: GeneratedPart | null = isSchematic
+    ? displayParts.find((p) => p.id === selectedHotspotId) || null
+    : null;
 
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -236,7 +301,9 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
                 height: "190px",
                 transformStyle: "preserve-3d",
                 transform: `rotateX(${rot.x}deg) rotateY(${rot.y}deg)`,
-                transition: dragRef.current.active ? "none" : "transform 0.2s ease-out",
+                transition: dragRef.current.active
+                  ? "none"
+                  : "transform 0.2s ease-out",
               }}
             >
               {/* Ground Chassis Baseplate */}
@@ -253,7 +320,7 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
                 }}
               />
 
-              {(generatedParts || []).map((part) => {
+              {displayParts.map((part) => {
                 const isSelected = part.id === selectedHotspotId;
                 const isCleared = !!clearedFaults[part.id];
                 return (
