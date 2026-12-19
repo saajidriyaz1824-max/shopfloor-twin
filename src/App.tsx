@@ -12,6 +12,7 @@ import {
   Database,
   CheckCircle2,
   Wrench,
+  Plus,
 } from "lucide-react";
 import { QrScannerModal } from "./components/QrScannerModal";
 import { Machine3DViewer } from "./components/Machine3DViewer";
@@ -22,6 +23,7 @@ import { VerificationAndPartsCard } from "./components/VerificationAndPartsCard"
 import { HandoverForm, type HandoverEntry } from "./components/HandoverForm";
 import { ExperienceTimeline } from "./components/ExperienceTimeline";
 import { InteractiveHotspots } from "./components/InteractiveHotspots";
+import { AddMachineModal, type DynamicMachine } from "./components/AddMachineModal";
 
 type TabId =
   | "troubleshoot"
@@ -31,7 +33,7 @@ type TabId =
   | "handover"
   | "timeline";
 
-const MACHINES = [
+const SEED_MACHINES: DynamicMachine[] = [
   {
     id: "cnc-01",
     name: "CNC Milling Machine",
@@ -84,12 +86,31 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
 ];
 
 export default function App() {
+  const MACHINES_STORAGE_KEY = "shopfloor_twin_machines_v1";
+  const STORAGE_KEY = "shopfloor_twin_handovers_v1";
+
+  const [machines, setMachines] = useState<DynamicMachine[]>(() => {
+    try {
+      const saved = localStorage.getItem(MACHINES_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : SEED_MACHINES;
+    } catch {
+      return SEED_MACHINES;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MACHINES_STORAGE_KEY, JSON.stringify(machines));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [machines]);
+
   const [selectedMachineId, setSelectedMachineId] = useState("cnc-01");
   const [activeTab, setActiveTab] = useState<TabId>("troubleshoot");
   const [showScanner, setShowScanner] = useState(false);
+  const [showAddMachine, setShowAddMachine] = useState(false);
   const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>(null);
-
-  const STORAGE_KEY = "shopfloor_twin_handovers_v1";
 
   const SEED_HANDOVERS: HandoverEntry[] = [
     {
@@ -136,7 +157,7 @@ export default function App() {
     const pinParam = params.get("pin");
 
     if (machineParam) {
-      const found = MACHINES.find(
+      const found = machines.find(
         (m) => m.id.toLowerCase() === machineParam.toLowerCase()
       );
       if (found) {
@@ -148,14 +169,14 @@ export default function App() {
       setSelectedHotspotId(pinParam);
       setActiveTab("3d sop");
     }
-  }, []);
+  }, [machines]);
 
   const machine =
-    MACHINES.find((m) => m.id === selectedMachineId) || MACHINES[0];
+    machines.find((m) => m.id === selectedMachineId) || machines[0];
   const machineHandovers = handovers.filter((h) => h.machineId === machine.id);
 
   const handleScanSuccess = (scannedId: string) => {
-    const found = MACHINES.find(
+    const found = machines.find(
       (m) => m.id.toLowerCase() === scannedId.toLowerCase()
     );
     if (found) {
@@ -178,6 +199,13 @@ export default function App() {
 
   const handleDeleteHandover = (id: string) => {
     setHandovers((prev) => prev.filter((entry) => entry.id !== id));
+  };
+
+  const handleAddMachine = (newMachine: DynamicMachine) => {
+    setMachines((prev) => [...prev, newMachine]);
+    setSelectedMachineId(newMachine.id);
+    setSelectedHotspotId(null);
+    setActiveTab("troubleshoot");
   };
 
   return (
@@ -205,7 +233,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={selectedMachineId}
               onChange={(e) => {
@@ -214,12 +242,20 @@ export default function App() {
               }}
               className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold text-white backdrop-blur-sm focus:border-[#FF6B00] focus:outline-none cursor-pointer"
             >
-              {MACHINES.map((m) => (
+              {machines.map((m) => (
                 <option key={m.id} value={m.id} className="text-[#14181E]">
                   {m.name} ({m.code})
                 </option>
               ))}
             </select>
+
+            <button
+              onClick={() => setShowAddMachine(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-bold text-white hover:bg-white/20 transition cursor-pointer"
+            >
+              <Plus className="h-4 w-4 text-[#FF6B00]" />
+              Add Machine
+            </button>
 
             <button
               onClick={() => setShowScanner(true)}
@@ -246,6 +282,11 @@ export default function App() {
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   {machine.location}
                 </span>
+                {machine.isCustom && (
+                  <span className="rounded-full bg-[#FF6B00]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#FF6B00]">
+                    Custom AI Twin
+                  </span>
+                )}
               </div>
               <h2 className="text-2xl font-extrabold tracking-tight text-[#14181E]">
                 {machine.name}
@@ -346,6 +387,7 @@ export default function App() {
         <div>
           {activeTab === "troubleshoot" && (
             <TroubleshootingChat
+              machineId={machine.id}
               machineName={machine.name}
               entries={machineHandovers}
               onLocateIn3D={handleLocateIn3D}
@@ -364,6 +406,24 @@ export default function App() {
                 machineId={machine.id}
                 selectedHotspotId={selectedHotspotId}
                 onSelectHotspot={setSelectedHotspotId}
+                onFaultCleared={(mId, partName, partCode) => {
+                  const now = new Date();
+                  handleAddHandover({
+                    id: Date.now().toString(),
+                    machineId: mId,
+                    operator: "Verified LOTO Sign-Off",
+                    shift: "Day Shift",
+                    summary: `Safety checklist completed and fault cleared on ${partName} (${partCode}).`,
+                    timestamp: `${now.toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })} • ${now.toLocaleTimeString("en-US", {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}`,
+                  });
+                }}
               />
               <InteractiveHotspots
                 machineId={machine.id}
@@ -406,6 +466,14 @@ export default function App() {
         <QrScannerModal
           onScanSuccess={handleScanSuccess}
           onClose={() => setShowScanner(false)}
+        />
+      )}
+
+      {/* Add Any Machine Modal */}
+      {showAddMachine && (
+        <AddMachineModal
+          onAdd={handleAddMachine}
+          onClose={() => setShowAddMachine(false)}
         />
       )}
     </div>

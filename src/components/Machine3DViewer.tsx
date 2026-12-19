@@ -19,6 +19,11 @@ interface Machine3DViewerProps {
   machineId?: string;
   selectedHotspotId: string | null;
   onSelectHotspot: (id: string | null) => void;
+  onFaultCleared?: (
+    machineId: string,
+    partName: string,
+    partCode: string
+  ) => void;
 }
 
 const LOTO_STEPS: Record<string, string[]> = {
@@ -50,6 +55,7 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
   machineId = "cnc-01",
   selectedHotspotId,
   onSelectHotspot,
+  onFaultCleared,
 }) => {
   const viewerRef = useRef<any>(null);
   const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
@@ -86,12 +92,13 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
     setCheckedSteps((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleClearFault = (pinId: string) => {
+  const handleClearFault = (pin: MachineHotspot) => {
     const time = new Date().toLocaleTimeString("en-US", {
       hour: "numeric",
       minute: "2-digit",
     });
-    setClearedFaults((prev) => ({ ...prev, [pinId]: time }));
+    setClearedFaults((prev) => ({ ...prev, [pin.id]: time }));
+    onFaultCleared?.(pin.machineId, pin.partName, pin.partCode);
   };
 
   const handleReopenFault = (pinId: string) => {
@@ -321,7 +328,7 @@ export const Machine3DViewer: React.FC<Machine3DViewerProps> = ({
 
                   <button
                     disabled={!allLotoChecked}
-                    onClick={() => handleClearFault(selected.id)}
+                    onClick={() => handleClearFault(selected)}
                     className={`w-full inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                       allLotoChecked
                         ? "bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer shadow-sm"
