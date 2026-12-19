@@ -25,6 +25,7 @@ import { ExperienceTimeline } from "./components/ExperienceTimeline";
 import { InteractiveHotspots } from "./components/InteractiveHotspots";
 import { QRCodeCard } from "./components/QRCodeCard";
 import { VideoLibraryView } from "./components/VideoLibraryView";
+import { TroubleshootingDBView } from "./components/TroubleshootingDBView";
 import {
   MachineSearch,
   type SearchableMachine,
@@ -36,6 +37,7 @@ type TabId =
   | "3d sop"
   | "warnings"
   | "videos"
+  | "database"
   | "handover"
   | "timeline";
 
@@ -83,6 +85,11 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
     id: "videos",
     label: "Video Library",
     icon: <Video className="h-4 w-4" />,
+  },
+  {
+    id: "database",
+    label: "Fault DB",
+    icon: <Database className="h-4 w-4" />,
   },
   {
     id: "handover",
@@ -461,6 +468,18 @@ export default function App() {
             <VideoLibraryView
               machineId={machine.id}
               machineName={machine.name}
+            />
+          )}
+
+          {activeTab === "database" && (
+            <TroubleshootingDBView
+              entries={handovers}
+              machines={machines}
+              onOpenMachine={(mId) => {
+                setSelectedMachineId(mId);
+                setSelectedHotspotId(null);
+                setActiveTab("3d sop");
+              }}
             />
           )}
 
