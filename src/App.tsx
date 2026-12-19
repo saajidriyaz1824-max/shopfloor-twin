@@ -87,6 +87,7 @@ export default function App() {
   const [selectedMachineId, setSelectedMachineId] = useState("cnc-01");
   const [activeTab, setActiveTab] = useState<TabId>("troubleshoot");
   const [showScanner, setShowScanner] = useState(false);
+  const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>(null);
 
   const STORAGE_KEY = "shopfloor_twin_handovers_v1";
 
@@ -138,6 +139,7 @@ export default function App() {
     );
     if (found) {
       setSelectedMachineId(found.id);
+      setSelectedHotspotId(null);
     }
     setShowScanner(false);
   };
@@ -174,7 +176,10 @@ export default function App() {
           <div className="flex items-center gap-2.5">
             <select
               value={selectedMachineId}
-              onChange={(e) => setSelectedMachineId(e.target.value)}
+              onChange={(e) => {
+                setSelectedMachineId(e.target.value);
+                setSelectedHotspotId(null);
+              }}
               className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold text-white backdrop-blur-sm focus:border-[#FF6B00] focus:outline-none cursor-pointer"
             >
               {MACHINES.map((m) => (
@@ -320,8 +325,18 @@ export default function App() {
 
           {activeTab === "3d sop" && (
             <div className="space-y-4">
-              <Machine3DViewer modelUrl={machine.modelUrl} title={machine.name} />
-              <InteractiveHotspots machineId={machine.id} />
+              <Machine3DViewer
+                modelUrl={machine.modelUrl}
+                title={machine.name}
+                machineId={machine.id}
+                selectedHotspotId={selectedHotspotId}
+                onSelectHotspot={setSelectedHotspotId}
+              />
+              <InteractiveHotspots
+                machineId={machine.id}
+                selectedHotspotId={selectedHotspotId}
+                onSelectHotspot={setSelectedHotspotId}
+              />
             </div>
           )}
 
