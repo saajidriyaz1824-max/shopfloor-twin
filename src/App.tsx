@@ -141,16 +141,16 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
+    <div className="min-h-screen text-[#1A1E24]">
       {/* Header */}
       <header className="sticky top-0 z-30 bg-[#1A1E24]/95 backdrop-blur-md text-white border-b-2 border-[#FF6B00] px-4 py-3 shadow-sm">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl font-bold tracking-tight text-white">
               ShopFloor Twin
             </h1>
-            <p className="text-xs text-slate-500">
-              3D SOPs, AI Troubleshooting & Operator Knowledge Transfer
+            <p className="text-xs text-slate-300">
+              3D SOPs, AI Troubleshooting &amp; Operator Knowledge Transfer
             </p>
           </div>
 
@@ -158,7 +158,7 @@ export default function App() {
             <select
               value={selectedMachineId}
               onChange={(e) => setSelectedMachineId(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-[#FF6B00] focus:outline-none"
             >
               {MACHINES.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -169,7 +169,7 @@ export default function App() {
 
             <button
               onClick={() => setShowScanner(true)}
-              className="rounded-xl bg-[#FF6B00] px-4 py-2 text-sm font-semibold text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/25 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF6B00] px-4 py-2 text-sm font-semibold text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/25 cursor-pointer"
             >
               <QrCode className="h-4 w-4" />
               Scan QR
@@ -181,10 +181,10 @@ export default function App() {
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-4 py-6 space-y-5">
         {/* Selected Machine Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">{machine.name}</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-lg font-bold text-[#1A1E24]">{machine.name}</h2>
+            <p className="text-xs text-slate-600">
               ID: {machine.id} • {machine.location}
             </p>
           </div>
@@ -207,8 +207,8 @@ export default function App() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition cursor-pointer ${
                 activeTab === tab.id
-                  ? "bg-[#FF6B00] text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/25 shadow-sm"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  ? "bg-[#FF6B00] text-white hover:bg-[#e55f00] shadow-md shadow-[#FF6B00]/25"
+                  : "border border-slate-200 bg-white/80 text-slate-700 hover:bg-white"
               }`}
             >
               {tab.icon}
@@ -221,8 +221,8 @@ export default function App() {
         <div>
           {activeTab === "troubleshoot" && (
             <TroubleshootingChat
-              machineId={machine.id}
-              handoverLogs={handovers.filter((h) => h.machineId === machine.id)}
+              machineName={machine.name}
+              entries={handovers.filter((h) => h.machineId === machine.id)}
             />
           )}
           {activeTab === "interview" && (
