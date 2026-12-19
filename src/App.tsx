@@ -12,6 +12,7 @@ import {
   Database,
   CheckCircle2,
   Wrench,
+  Video,
 } from "lucide-react";
 import { QrScannerModal } from "./components/QrScannerModal";
 import { Machine3DViewer } from "./components/Machine3DViewer";
@@ -23,6 +24,7 @@ import { HandoverForm, type HandoverEntry } from "./components/HandoverForm";
 import { ExperienceTimeline } from "./components/ExperienceTimeline";
 import { InteractiveHotspots } from "./components/InteractiveHotspots";
 import { QRCodeCard } from "./components/QRCodeCard";
+import { VideoLibraryView } from "./components/VideoLibraryView";
 import {
   MachineSearch,
   type SearchableMachine,
@@ -33,6 +35,7 @@ type TabId =
   | "interview"
   | "3d sop"
   | "warnings"
+  | "videos"
   | "handover"
   | "timeline";
 
@@ -75,6 +78,11 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
     id: "warnings",
     label: "Safety & Parts",
     icon: <ShieldAlert className="h-4 w-4" />,
+  },
+  {
+    id: "videos",
+    label: "Video Library",
+    icon: <Video className="h-4 w-4" />,
   },
   {
     id: "handover",
@@ -434,11 +442,11 @@ export default function App() {
                 onSelectHotspot={setSelectedHotspotId}
               />
               <QRCodeCard
-  machineId={machine.id}
-  machineName={machine.name}
-  machineCode={machine.code}
-  location={machine.location}
-        />
+                machineId={machine.id}
+                machineName={machine.name}
+                machineCode={machine.code}
+                location={machine.location}
+              />
             </div>
           )}
 
@@ -447,6 +455,13 @@ export default function App() {
               <WhatNotToDoTab machineId={machine.id} />
               <VerificationAndPartsCard />
             </div>
+          )}
+
+          {activeTab === "videos" && (
+            <VideoLibraryView
+              machineId={machine.id}
+              machineName={machine.name}
+            />
           )}
 
           {activeTab === "handover" && (
